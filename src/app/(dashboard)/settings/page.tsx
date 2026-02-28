@@ -1,0 +1,211 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Loader2, Save, Sparkles, BotMessageSquare } from "lucide-react";
+import toast from "react-hot-toast";
+import type { Profile } from "@/types";
+import { useModelPreference, GEMINI_MODELS } from "@/lib/hooks/useModelPreference";
+
+export default function SettingsPage() {
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [fullName, setFullName] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const supabase = createClient();
+  const { model, setModel } = useModelPreference();
+
+  useEffect(() => {
+    async function load() {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("id", user.id)
+          .single();
+        if (data) {
+          setProfile(data);
+          setFullName(data.full_name || "");
+        }
+      }
+      setLoading(false);
+    }
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function saveProfile() {
+    if (!profile) return;
+    setSaving(true);
+
+    const { error } = await supabase
+      .from("profiles")
+      .update({ full_name: fullName })
+      .eq("id", profile.id);
+
+    if (error) {
+      toast.error(error.message);
+    } else {
+      toast.success("Profile updated!");
+      setProfile({ ...profile, full_name: fullName });
+    }
+    setSaving(false);
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-2xl mx-auto space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold">Settings</h1>
+        <p className="text-muted-foreground mt-1">Manage your account</p>
+      </div>
+
+      {/* Profile */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Profile</CardTitle>
+          <CardDescription>Update your personal information</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label>Email</Label>
+            <Input value={profile?.email || ""} disabled className="bg-muted" />
+          </div>
+          <div className="space-y-2">
+            <Label>Full Name</Label>
+            <Input
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="Your name"
+            />
+          </div>
+          <Button
+            onClick={saveProfile}
+            disabled={saving}
+            className="bg-indigo-600 hover:bg-indigo-700"
+          >
+            {saving ? (
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            ) : (
+              <Save className="w-4 h-4 mr-2" />
+            )}
+            Save Changes
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Plan & Credits */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Plan & Credits</CardTitle>
+          <CardDescription>Your current plan and usage</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-medium">Current Plan</p>
+              <Badge className="mt-1" variant={profile?.plan === "pro" ? "default" : "secondary"}>
+                {profile?.plan === "pro" ? "Pro" : "Free"}
+              </Badge>
+            </div>
+            {profile?.plan !== "pro" && (
+              <Button className="bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700">
+                <Sparkles className="w-4 h-4 mr-2" />
+                Upgrade to Pro
+              </Button>
+            )}
+          </div>
+
+          <Separator />
+
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-sm font-medium">Credits Remaining</p>
+              <p className="text-2xl font-bold">{profile?.credits_remaining ?? 10}</p>
+            </div>
+            <div className="h-2 bg-muted rounded-full overflow-hidden">
+              <div
+                className="h-full bg-indigo-500 rounded-full"
+                style={{
+                  width: `${((profile?.credits_remaining ?? 10) / (profile?.plan === "pro" ? 100 : 10)) * 100}%`,
+                }}
+              />
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {profile?.plan === "pro" ? "100" : "10"} credits per month &middot; Resets monthly
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* AI Model */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <BotMessageSquare className="w-5 h-5 text-indigo-500" />
+            AI Model
+          </CardTitle>
+          <CardDescription>
+            Choose the Gemini model used for all AI features across the app
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label>Active Model</Label>
+            <Select value={model} onValueChange={(v) => {
+              setModel(v as typeof model);
+              toast.success("Model updated!");
+            }}>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {GEMINI_MODELS.map((m) => (
+                  <SelectItem key={m.value} value={m.value}>
+                    <div className="flex flex-col">
+                      <span className="font-medium">{m.label}</span>
+                      <span className="text-xs text-muted-foreground">{m.description}</span>
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            This preference is saved in your browser. Faster models use fewer resources; advanced models produce richer outputs.
+          </p>
+        </CardContent>
+      </Card>
+
+      {/* Danger Zone */}
+      <Card className="border-destructive/50">
+        <CardHeader>
+          <CardTitle className="text-destructive">Danger Zone</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground mb-4">
+            Permanently delete your account and all associated data.
+          </p>
+          <Button variant="destructive" size="sm">
+            Delete Account
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
