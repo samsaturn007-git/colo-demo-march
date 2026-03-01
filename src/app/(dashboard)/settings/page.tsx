@@ -9,10 +9,11 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Save, Sparkles, BotMessageSquare } from "lucide-react";
+import { Loader2, Save, Sparkles, BotMessageSquare, Moon, Sun, Monitor } from "lucide-react";
 import toast from "react-hot-toast";
 import type { Profile } from "@/types";
 import { useModelPreference, GEMINI_MODELS } from "@/lib/hooks/useModelPreference";
+import { useTheme } from "next-themes";
 
 export default function SettingsPage() {
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -21,6 +22,12 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const supabase = createClient();
   const { model, setModel } = useModelPreference();
+  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     async function load() {
@@ -191,6 +198,52 @@ export default function SettingsPage() {
           </p>
         </CardContent>
       </Card>
+
+      {/* Appearance */}
+      {mounted && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Sun className="w-5 h-5 text-indigo-500" />
+              Appearance
+            </CardTitle>
+            <CardDescription>
+              Customize the look and feel of your dashboard
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label>Theme Preference</Label>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <Button
+                  variant="outline"
+                  className={`flex items-center justify-start gap-3 h-12 ${theme === 'light' ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/10' : ''}`}
+                  onClick={() => setTheme('light')}
+                >
+                  <Sun className="w-4 h-4 text-slate-500" />
+                  <span>Light</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  className={`flex items-center justify-start gap-3 h-12 ${theme === 'dark' ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/10' : ''}`}
+                  onClick={() => setTheme('dark')}
+                >
+                  <Moon className="w-4 h-4 text-slate-500" />
+                  <span>Dark</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  className={`flex items-center justify-start gap-3 h-12 ${theme === 'system' ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/10' : ''}`}
+                  onClick={() => setTheme('system')}
+                >
+                  <Monitor className="w-4 h-4 text-slate-500" />
+                  <span>System</span>
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Danger Zone */}
       <Card className="border-destructive/50">

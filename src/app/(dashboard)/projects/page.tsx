@@ -48,7 +48,7 @@ export default function ProjectsPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-[80vh]">
-        <div className="animate-spin w-10 h-10 border-4 border-sky-500 border-t-transparent rounded-full" />
+        <div className="animate-spin w-10 h-10 border-4 border-pink-500 border-t-transparent rounded-full" />
       </div>
     );
   }
@@ -58,9 +58,9 @@ export default function ProjectsPage() {
       {/* Top Header */}
       <div className="flex items-center justify-between mb-8 shrink-0">
         <div className="flex items-center gap-2 text-sm text-slate-500 font-medium">
-          <Link href="/dashboard" className="hover:text-slate-900 transition-colors">Home</Link>
+          <Link href="/dashboard" className="hover:text-slate-900 dark:text-slate-50 transition-colors">Home</Link>
           <span>/</span>
-          <span className="text-slate-900 flex items-center gap-1">
+          <span className="text-slate-900 dark:text-slate-50 flex items-center gap-1">
             <LayoutGrid className="w-4 h-4" /> Projects
           </span>
         </div>
@@ -68,10 +68,10 @@ export default function ProjectsPage() {
 
       {/* Hero Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 relative">
-        <div className="absolute -left-20 -top-20 w-64 h-64 bg-sky-200/20 rounded-full blur-3xl pointer-events-none -z-10" />
+        <div className="absolute -left-20 -top-20 w-64 h-64 bg-pink-200/20 rounded-full blur-3xl pointer-events-none -z-10" />
 
         <div>
-          <h1 className="text-5xl font-semibold text-slate-900 font-[family-name:var(--font-playfair)] tracking-tight mb-3">
+          <h1 className="text-5xl font-semibold text-slate-900 dark:text-slate-50 font-[family-name:var(--font-playfair)] tracking-tight mb-3">
             Your <span className="italic">Projects</span>
           </h1>
           <p className="text-slate-500 flex items-center gap-2">
@@ -80,7 +80,7 @@ export default function ProjectsPage() {
         </div>
 
         <Link href="/projects/new">
-          <Button className="rounded-full bg-sky-500 hover:bg-sky-600 text-white shadow-md shadow-sky-500/20 font-semibold transition-all">
+          <Button className="rounded-full bg-pink-500 hover:bg-pink-600 text-white shadow-md shadow-pink-500/20 font-semibold transition-all">
             <Plus className="w-5 h-5 mr-2" />
             Create Project
           </Button>
@@ -89,16 +89,16 @@ export default function ProjectsPage() {
 
       {projects.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-32 text-center relative">
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-sky-100/30 rounded-full blur-[80px] pointer-events-none -z-10" />
-          <div className="w-20 h-20 rounded-full bg-slate-100 flex items-center justify-center mb-6">
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-pink-100/30 rounded-full blur-[80px] pointer-events-none -z-10" />
+          <div className="w-20 h-20 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-6">
             <FolderOpen className="w-10 h-10 text-slate-400" />
           </div>
-          <h3 className="text-2xl font-semibold text-slate-800 font-[family-name:var(--font-playfair)] italic mb-3">No projects found</h3>
+          <h3 className="text-2xl font-semibold text-slate-800 dark:text-slate-100 font-[family-name:var(--font-playfair)] italic mb-3">No projects found</h3>
           <p className="text-slate-500 max-w-sm mb-8">
             Get started by creating your first project and analyzing your brand&apos;s unique assets.
           </p>
           <Link href="/projects/new">
-            <Button className="rounded-full bg-sky-500 hover:bg-sky-600 text-white shadow-md shadow-sky-500/20 font-semibold px-8 h-12 transition-all">
+            <Button className="rounded-full bg-pink-500 hover:bg-pink-600 text-white shadow-md shadow-pink-500/20 font-semibold px-8 h-12 transition-all">
               <Plus className="w-5 h-5 mr-2" />
               Create Project
             </Button>
@@ -108,11 +108,11 @@ export default function ProjectsPage() {
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {projects.map((project) => (
             <div key={project.id} className="card-soft p-6 group hover:-translate-y-1 hover:shadow-lg transition-all relative overflow-hidden flex flex-col h-full min-h-[220px]">
-              <div className="absolute -right-10 -bottom-10 w-32 h-32 bg-sky-50 rounded-full -z-10 group-hover:scale-150 transition-transform duration-700" />
+              <div className="absolute -right-10 -bottom-10 w-32 h-32 bg-pink-50 rounded-full -z-10 group-hover:scale-150 transition-transform duration-700" />
 
               <div className="flex items-start justify-between mb-4">
                 <div>
-                  <h3 className="text-xl font-bold text-slate-800 line-clamp-1 group-hover:text-sky-600 transition-colors">{project.name}</h3>
+                  <h3 className="text-xl font-bold text-slate-800 dark:text-slate-100 line-clamp-1 group-hover:text-pink-600 transition-colors">{project.name}</h3>
                   <p className="text-sm text-slate-500 font-medium mt-1 uppercase tracking-wide">
                     {project.brand_data?.industry || "Uncategorized"}
                   </p>
@@ -139,7 +139,7 @@ export default function ProjectsPage() {
                     </Badge>
                   )}
                   {project.brand_data?.mood && (
-                    <Badge className="bg-sky-50 hover:bg-sky-100 text-sky-600 border-none shadow-none text-xs px-2.5 py-0.5 rounded-full font-medium">
+                    <Badge className="bg-pink-50 hover:bg-pink-100 text-pink-600 border-none shadow-none text-xs px-2.5 py-0.5 rounded-full font-medium">
                       {project.brand_data.mood}
                     </Badge>
                   )}
@@ -150,7 +150,7 @@ export default function ProjectsPage() {
                     {project.brand_data.colors.slice(0, 5).map((color) => (
                       <div
                         key={color}
-                        className="w-6 h-6 rounded-full border border-slate-200/50 shadow-sm"
+                        className="w-6 h-6 rounded-full border border-slate-200 dark:border-slate-700/50 shadow-sm"
                         style={{ backgroundColor: color }}
                       />
                     ))}
@@ -158,12 +158,12 @@ export default function ProjectsPage() {
                 )}
               </div>
 
-              <div className="flex items-center justify-between pt-4 border-t border-slate-100/80 mt-auto">
+              <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800/80 mt-auto">
                 <span className="text-[11px] font-bold tracking-widest uppercase text-slate-400">
                   {project.uploaded_images?.length || 0} Assets
                 </span>
                 <Link href={`/projects/${project.id}`}>
-                  <Button variant="ghost" className="text-sky-500 hover:text-sky-600 hover:bg-sky-50 rounded-full text-sm font-semibold h-9 px-4">
+                  <Button variant="ghost" className="text-pink-500 hover:text-pink-600 hover:bg-pink-50 rounded-full text-sm font-semibold h-9 px-4">
                     View Details <ArrowRight className="w-4 h-4 ml-1.5 group-hover:translate-x-1 transition-transform" />
                   </Button>
                 </Link>

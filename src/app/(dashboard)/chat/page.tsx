@@ -112,7 +112,7 @@ export default function ChatPage() {
   if (pageLoading) {
     return (
       <div className="flex items-center justify-center h-[80vh]">
-        <Loader2 className="animate-spin text-sky-500 w-10 h-10" />
+        <Loader2 className="animate-spin text-pink-500 w-10 h-10" />
       </div>
     );
   }
@@ -124,7 +124,7 @@ export default function ChatPage() {
         <div className="flex items-center gap-2 text-sm text-slate-500 font-medium">
           <span>Home</span>
           <span>/</span>
-          <span className="text-slate-900 flex items-center gap-1">
+          <span className="text-slate-900 dark:text-slate-50 flex items-center gap-1">
             <MessageSquare className="w-4 h-4" /> AI Chat
           </span>
         </div>
@@ -133,10 +133,10 @@ export default function ChatPage() {
           <div className="flex items-center gap-3">
             <span className="text-sm font-semibold text-slate-500">Project:</span>
             <Select value={selectedProject} onValueChange={setSelectedProject}>
-              <SelectTrigger className="w-[200px] h-9 rounded-full bg-white border-slate-200 shadow-sm focus:ring-sky-500 font-medium">
+              <SelectTrigger className="w-[200px] h-9 rounded-full bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 shadow-sm focus:ring-pink-500 font-medium">
                 <SelectValue placeholder="Select context" />
               </SelectTrigger>
-              <SelectContent className="rounded-2xl border-slate-100 shadow-xl">
+              <SelectContent className="rounded-2xl border-slate-100 dark:border-slate-800 shadow-xl">
                 {projects.map((p) => (
                   <SelectItem key={p.id} value={p.id} className="rounded-xl cursor-pointer">
                     {p.name}
@@ -150,10 +150,10 @@ export default function ChatPage() {
 
       {!selectedProject ? (
         <div className="flex-1 card-soft flex flex-col items-center justify-center p-12 text-center">
-          <div className="w-20 h-20 rounded-full bg-slate-50 flex items-center justify-center mb-6 shadow-inner">
+          <div className="w-20 h-20 rounded-full bg-slate-50 dark:bg-slate-900/50 flex items-center justify-center mb-6 shadow-inner">
             <MessageSquare className="w-10 h-10 text-slate-300" />
           </div>
-          <h2 className="text-3xl font-semibold text-slate-800 font-[family-name:var(--font-playfair)] tracking-tight mb-2">
+          <h2 className="text-3xl font-semibold text-slate-800 dark:text-slate-100 font-[family-name:var(--font-playfair)] tracking-tight mb-2">
             Select a <span className="italic">Project</span>
           </h2>
           <p className="text-slate-500 max-w-sm mb-8">
@@ -166,14 +166,14 @@ export default function ChatPage() {
           <div className="flex-1 card-soft flex flex-col overflow-hidden mb-[100px] relative">
 
             {/* Subtle background glow inside chat */}
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-64 bg-sky-200/20 blur-3xl rounded-full pointer-events-none" />
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-64 bg-pink-200/20 blur-3xl rounded-full pointer-events-none" />
 
-            <div className="px-6 py-4 border-b border-slate-100/50 flex items-center gap-3 bg-white/50 backdrop-blur-sm z-10">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-sky-400 to-blue-500 flex items-center justify-center shadow-sm">
+            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800/50 flex items-center gap-3 bg-white dark:bg-slate-900/50 backdrop-blur-sm z-10">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-pink-400 to-pink-500 flex items-center justify-center shadow-sm">
                 <Sparkles className="w-4 h-4 text-white" />
               </div>
               <div>
-                <h3 className="font-semibold text-slate-800 leading-tight">Equator Agent</h3>
+                <h3 className="font-semibold text-slate-800 dark:text-slate-100 leading-tight">Equator Agent</h3>
                 <p className="text-xs font-medium text-slate-400">Context: {projects.find(p => p.id === selectedProject)?.name}</p>
               </div>
             </div>
@@ -182,10 +182,10 @@ export default function ChatPage() {
               <div className="space-y-6 max-w-3xl mx-auto pb-4">
                 {messages.length === 0 && (
                   <div className="text-center py-20 flex flex-col items-center">
-                    <div className="w-16 h-16 rounded-3xl bg-sky-50 flex items-center justify-center border border-sky-100 mb-6 rotate-12">
-                      <Bot className="w-8 h-8 text-sky-500 -rotate-12" />
+                    <div className="w-16 h-16 rounded-3xl bg-pink-50 flex items-center justify-center border border-pink-100 mb-6 rotate-12">
+                      <Bot className="w-8 h-8 text-pink-500 -rotate-12" />
                     </div>
-                    <h3 className="text-2xl font-semibold text-slate-800 font-[family-name:var(--font-playfair)] tracking-tight mb-2">
+                    <h3 className="text-2xl font-semibold text-slate-800 dark:text-slate-100 font-[family-name:var(--font-playfair)] tracking-tight mb-2">
                       How can I <span className="italic">help you</span> today?
                     </h3>
                     <p className="text-slate-500 mb-8">I can generate landing pages, creatives, or give strategic advice.</p>
@@ -195,7 +195,7 @@ export default function ChatPage() {
                         <button
                           key={suggestion}
                           onClick={() => setInput(suggestion)}
-                          className="px-4 py-2 bg-white border border-slate-200 rounded-full text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-sky-600 transition-colors shadow-sm"
+                          className="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-full text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:bg-slate-900/50 hover:text-pink-600 transition-colors shadow-sm"
                         >
                           {suggestion}
                         </button>
@@ -211,7 +211,7 @@ export default function ChatPage() {
                       }`}
                   >
                     {/* Avatar */}
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 shadow-sm ${msg.role === "user" ? "bg-slate-800 text-white" : "bg-gradient-to-tr from-sky-400 to-blue-500 text-white"
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 shadow-sm ${msg.role === "user" ? "bg-slate-800 text-white" : "bg-gradient-to-tr from-pink-400 to-pink-500 text-white"
                       }`}>
                       {msg.role === "user" ? <User className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
                     </div>
@@ -219,8 +219,8 @@ export default function ChatPage() {
                     {/* Bubble */}
                     <div
                       className={`max-w-[80%] px-5 py-3.5 text-[15px] leading-relaxed relative ${msg.role === "user"
-                        ? "bg-slate-100 text-slate-800 rounded-2xl rounded-tr-sm"
-                        : "bg-white border border-slate-200 text-slate-700 shadow-sm rounded-2xl rounded-tl-sm"
+                        ? "bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-2xl rounded-tr-sm"
+                        : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-sm rounded-2xl rounded-tl-sm"
                         }`}
                     >
                       <p className="whitespace-pre-wrap">{msg.content}</p>
@@ -230,13 +230,13 @@ export default function ChatPage() {
 
                 {loading && (
                   <div className="flex gap-4">
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-sky-400 to-blue-500 flex items-center justify-center shrink-0 shadow-sm">
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-pink-400 to-pink-500 flex items-center justify-center shrink-0 shadow-sm">
                       <Sparkles className="w-4 h-4 text-white" />
                     </div>
-                    <div className="bg-white border border-slate-200 rounded-2xl rounded-tl-sm px-5 py-3.5 shadow-sm flex items-center gap-2">
-                      <div className="w-2 h-2 rounded-full bg-sky-400 animate-bounce" style={{ animationDelay: '0ms' }} />
-                      <div className="w-2 h-2 rounded-full bg-sky-400 animate-bounce" style={{ animationDelay: '150ms' }} />
-                      <div className="w-2 h-2 rounded-full bg-sky-400 animate-bounce" style={{ animationDelay: '300ms' }} />
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl rounded-tl-sm px-5 py-3.5 shadow-sm flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-pink-400 animate-bounce" style={{ animationDelay: '0ms' }} />
+                      <div className="w-2 h-2 rounded-full bg-pink-400 animate-bounce" style={{ animationDelay: '150ms' }} />
+                      <div className="w-2 h-2 rounded-full bg-pink-400 animate-bounce" style={{ animationDelay: '300ms' }} />
                     </div>
                   </div>
                 )}
@@ -247,19 +247,19 @@ export default function ChatPage() {
           {/* Floating Input Dock (Vibiz aesthetic) */}
           <div className="fixed bottom-8 left-[300px] right-8 z-50 flex justify-center pointer-events-none">
             <div className="w-full max-w-4xl pointer-events-auto">
-              <form onSubmit={sendMessage} className="relative flex items-center bg-white/90 backdrop-blur-xl shadow-[0_8px_32px_-4px_rgba(0,0,0,0.1)] rounded-full border border-slate-200/60 p-2 pl-6">
+              <form onSubmit={sendMessage} className="relative flex items-center bg-white dark:bg-slate-900/90 backdrop-blur-xl shadow-[0_8px_32px_-4px_rgba(0,0,0,0.1)] rounded-full border border-slate-200 dark:border-slate-700/60 p-2 pl-6">
                 <input
                   type="text"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   placeholder="Ask the agent to build, design, or strategize..."
                   disabled={loading}
-                  className="flex-1 bg-transparent border-none outline-none text-[15px] font-medium text-slate-800 placeholder:text-slate-400"
+                  className="flex-1 bg-transparent border-none outline-none text-[15px] font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
                 />
                 <Button
                   type="submit"
                   disabled={!input.trim() || loading}
-                  className="rounded-full w-12 h-12 bg-sky-500 hover:bg-sky-600 flex items-center justify-center p-0 shadow-md transition-transform active:scale-95 shrink-0 ml-2 disabled:opacity-50"
+                  className="rounded-full w-12 h-12 bg-pink-500 hover:bg-pink-600 flex items-center justify-center p-0 shadow-md transition-transform active:scale-95 shrink-0 ml-2 disabled:opacity-50"
                 >
                   {loading ? <Loader2 className="w-5 h-5 text-white animate-spin" /> : <ArrowUp className="w-5 h-5 text-white" />}
                 </Button>

@@ -49,96 +49,114 @@
 
 :root {
   --radius: 1rem;
-  --background: oklch(0.99 0 0); /* Pure, clean white or very light off-white */
+  --background: oklch(0.99 0 0);
+  /* Pure, clean white or very light off-white */
   --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0); /* Pure white cards */
+  --card: oklch(1 0 0);
+  /* Pure white cards */
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  
-  /* Bright, energetic blue like Vibiz */
-  --primary: oklch(0.6 0.16 250); 
+
+  /* Electric Pink - Equator brand accent */
+  --primary: oklch(0.65 0.28 350);
   --primary-foreground: oklch(1 0 0);
-  
-  /* Soft blue for secondary elements */
-  --secondary: oklch(0.95 0.05 250);
-  --secondary-foreground: oklch(0.3 0.16 250);
-  
+
+  /* Soft pink for secondary elements */
+  --secondary: oklch(0.95 0.08 350);
+  --secondary-foreground: oklch(0.35 0.2 350);
+
   --muted: oklch(0.97 0 0);
   --muted-foreground: oklch(0.556 0 0);
-  
+
   --accent: oklch(0.98 0 0);
   --accent-foreground: oklch(0.205 0 0);
-  
+
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.95 0 0);
   --input: oklch(0.92 0 0);
-  --ring: oklch(0.6 0.16 250);
-  
+  --ring: oklch(0.65 0.28 350);
+
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  
+
   --sidebar: oklch(0.99 0 0);
   --sidebar-foreground: oklch(0.3 0 0);
-  --sidebar-primary: oklch(0.6 0.16 250);
+  --sidebar-primary: oklch(0.65 0.28 350);
   --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.96 0.02 250);
-  --sidebar-accent-foreground: oklch(0.2 0.05 250);
+  --sidebar-accent: oklch(0.96 0.04 350);
+  --sidebar-accent-foreground: oklch(0.25 0.1 350);
   --sidebar-border: oklch(0.95 0 0);
-  --sidebar-ring: oklch(0.6 0.16 250);
+  --sidebar-ring: oklch(0.65 0.28 350);
 }
 
 .dark {
-  --background: oklch(0.99 0 0); /* Locking to light mode for this pure high-end light design, but you can revert or adapt if needed */
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.6 0.16 250);
+  --background: oklch(0.141 0.005 285.823);
+  /* Very dark moody slate #0f1115 */
+  --foreground: oklch(0.985 0 0);
+  /* Pure light text */
+  --card: oklch(0.16 0.005 285.8);
+  /* Slightly lighter card backgrounds */
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.141 0.005 285.823);
+  --popover-foreground: oklch(0.985 0 0);
+
+  --primary: oklch(0.65 0.28 350);
+  /* Brand Pink */
   --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.95 0.05 250);
-  --secondary-foreground: oklch(0.3 0.16 250);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.98 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.94 0 0);
-  --input: oklch(0.92 0 0);
-  --ring: oklch(0.6 0.16 250);
+
+  --secondary: oklch(0.25 0.05 350);
+  /* Darker Pinkish */
+  --secondary-foreground: oklch(0.95 0.08 350);
+
+  --muted: oklch(0.22 0.02 285);
+  --muted-foreground: oklch(0.65 0.02 285);
+
+  --accent: oklch(0.22 0.02 285);
+  --accent-foreground: oklch(0.98 0 0);
+
+  --destructive: oklch(0.396 0.141 25.723);
+
+  --border: oklch(0.25 0.02 285);
+  --input: oklch(0.25 0.02 285);
+  --ring: oklch(0.65 0.28 350);
+
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.99 0 0);
-  --sidebar-foreground: oklch(0.3 0 0);
-  --sidebar-primary: oklch(0.6 0.16 250);
+
+  --sidebar: oklch(0.12 0.005 285.8);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.65 0.28 350);
   --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.96 0.02 250);
-  --sidebar-accent-foreground: oklch(0.2 0.05 250);
-  --sidebar-border: oklch(0.95 0 0);
-  --sidebar-ring: oklch(0.6 0.16 250);
+  --sidebar-accent: oklch(0.2 0.02 350);
+  --sidebar-accent-foreground: oklch(0.96 0.04 350);
+  --sidebar-border: oklch(0.25 0.02 285);
+  --sidebar-ring: oklch(0.65 0.28 350);
 }
 
 @layer utilities {
   .glow-aura {
-    background: radial-gradient(circle at bottom, rgba(56, 189, 255, 0.4) 0%, transparent 70%);
+    background: radial-gradient(circle at bottom, rgba(255, 20, 147, 0.3) 0%, transparent 70%);
   }
+
   .card-soft {
-    background-color: white;
-    box-shadow: 0 12px 48px -12px rgba(0, 0, 0, 0.05), 0 0 0 1px rgba(0,0,0,0.02);
+    background-color: var(--card);
+    box-shadow: 0 12px 48px -12px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(255, 255, 255, 0.05);
     border-radius: 1.5rem;
   }
+
   .bento-card {
-    background-color: white;
-    box-shadow: 0 4px 24px -4px rgba(0, 0, 0, 0.03), 0 0 0 1px rgba(0,0,0,0.03);
+    background-color: var(--card);
+    box-shadow: 0 4px 24px -4px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(255, 255, 255, 0.05);
     border-radius: 2rem;
   }
+
   .pill-input {
     box-shadow: 0 4px 16px -4px rgba(14, 165, 233, 0.2), 0 0 0 4px rgba(14, 165, 233, 0.1);
   }
@@ -147,15 +165,19 @@
   .animate-fade-in-up {
     animation: fadeInUp 0.8s ease-out both;
   }
+
   .animate-fade-in-down {
     animation: fadeInDown 0.6s ease-out both;
   }
+
   .animation-delay-100 {
     animation-delay: 0.1s;
   }
+
   .animation-delay-200 {
     animation-delay: 0.2s;
   }
+
   .animation-delay-300 {
     animation-delay: 0.3s;
   }
@@ -165,6 +187,7 @@
   * {
     @apply border-border outline-ring/50;
   }
+
   body {
     @apply bg-background text-foreground;
   }
@@ -175,6 +198,7 @@
     opacity: 0;
     transform: translateY(24px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -186,6 +210,7 @@
     opacity: 0;
     transform: translateY(-16px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
