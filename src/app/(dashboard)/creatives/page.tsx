@@ -3,20 +3,16 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useModelPreference } from "@/lib/hooks/useModelPreference";
 import {
   Sparkles,
   Loader2,
-  Download,
-  Copy,
   Trash2,
   Image as ImageIcon,
+  ArrowUp,
+  LayoutGrid,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import type { Project, AdCreative } from "@/types";
@@ -33,7 +29,7 @@ interface GeneratedCreative {
 
 export default function CreativesPage() {
   return (
-    <Suspense fallback={<div className="flex items-center justify-center h-64"><div className="animate-spin w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full" /></div>}>
+    <Suspense fallback={<div className="flex items-center justify-center h-64"><Loader2 className="animate-spin text-sky-500 w-8 h-8" /></div>}>
       <CreativesContent />
     </Suspense>
   );
@@ -46,11 +42,7 @@ function CreativesContent() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [creatives, setCreatives] = useState<AdCreative[]>([]);
   const [selectedProject, setSelectedProject] = useState(preselectedProject || "");
-  const [platform, setPlatform] = useState("meta");
-  const [format, setFormat] = useState("square");
-  const [objective, setObjective] = useState("traffic");
   const [generating, setGenerating] = useState(false);
-  const [generated, setGenerated] = useState<GeneratedCreative | null>(null);
   const [loading, setLoading] = useState(true);
   const supabase = createClient();
   const { model } = useModelPreference();
@@ -66,6 +58,9 @@ function CreativesContent() {
       supabase.from("ad_creatives").select("*").order("created_at", { ascending: false }),
     ]);
     setProjects(projectsRes.data || []);
+    if (projectsRes.data && projectsRes.data.length > 0 && !preselectedProject) {
+      setSelectedProject(projectsRes.data[0].id);
+    }
     setCreatives(creativesRes.data || []);
     setLoading(false);
   }
@@ -89,9 +84,9 @@ function CreativesContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           brandData: project.brand_data,
-          platform,
-          format,
-          objective,
+          platform: "meta",
+          format: "square",
+          objective: "traffic",
           productImages: project.uploaded_images,
           model,
         }),
@@ -103,8 +98,9 @@ function CreativesContent() {
         return;
       }
 
-      setGenerated(data);
       toast.success("Creatives generated!");
+      // Mock saving immediately for UI flow
+      await saveCreative(data.adCopy[0]);
     } catch (error) {
       console.error(error);
       toast.error("Generation failed");
@@ -119,8 +115,8 @@ function CreativesContent() {
       .insert({
         project_id: selectedProject,
         type: "image",
-        platform,
-        format,
+        platform: "meta",
+        format: "square",
         content: variant,
         status: "draft",
       })
@@ -133,7 +129,6 @@ function CreativesContent() {
     }
 
     setCreatives([data, ...creatives]);
-    toast.success("Creative saved!");
   }
 
   async function deleteCreative(id: string) {
@@ -143,219 +138,130 @@ function CreativesContent() {
       toast.error(error.message);
     } else {
       setCreatives(creatives.filter((c) => c.id !== id));
-      toast.success("Deleted");
     }
   }
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full" />
+      <div className="flex items-center justify-center h-[80vh]">
+        <Loader2 className="animate-spin text-sky-500 w-10 h-10" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Ad Creatives</h1>
-        <p className="text-muted-foreground mt-1">
-          Generate AI-powered ad images and copy for social media
-        </p>
+    <div className="relative min-h-[90vh] pb-32">
+      {/* Top Header */}
+      <div className="flex items-center justify-between mb-8">
+        <div className="flex items-center gap-2 text-sm text-slate-500 font-medium">
+          <span>Home</span>
+          <span>/</span>
+          <span className="text-slate-900 flex items-center gap-1">
+            <LayoutGrid className="w-4 h-4" /> Creatives
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge variant="outline" className="bg-white px-3 py-1 flex items-center gap-1.5 rounded-full border-sky-100 text-sky-600">
+            <Sparkles className="w-3 h-3" /> Agent
+          </Badge>
+        </div>
       </div>
 
-      {/* Generator */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-purple-500" />
-            Generate Ad Creatives
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-2">
-              <Label>Project</Label>
-              <Select value={selectedProject} onValueChange={setSelectedProject}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select project" />
-                </SelectTrigger>
-                <SelectContent>
-                  {projects.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+      {/* Bento Grid layout inspired by image 2 */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 auto-rows-[280px]">
+        {/* If empty, show a few placeholder bento cards generating */}
+        {generating && Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="bento-card flex flex-col items-center justify-center text-slate-400 gap-4 animate-pulse">
+            <Loader2 className="w-8 h-8 text-sky-400 animate-spin" />
+            <span className="text-sm font-medium">generating...</span>
+          </div>
+        ))}
+
+        {creatives.map((creative, index) => (
+          <div
+            key={creative.id}
+            className={`bento-card p-6 relative group overflow-hidden flex flex-col justify-between ${index % 3 === 0 ? "md:col-span-2 md:row-span-2" : ""
+              }`}
+          >
+            <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+              <Button
+                variant="outline"
+                size="icon"
+                className="w-8 h-8 rounded-full bg-white text-rose-500 hover:text-rose-600 hover:bg-rose-50 shadow-sm border-none"
+                onClick={() => deleteCreative(creative.id)}
+              >
+                <Trash2 className="w-4 h-4" />
+              </Button>
             </div>
-            <div className="space-y-2">
-              <Label>Platform</Label>
-              <Select value={platform} onValueChange={setPlatform}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="meta">Meta (Facebook/Instagram)</SelectItem>
-                  <SelectItem value="tiktok">TikTok</SelectItem>
-                  <SelectItem value="linkedin">LinkedIn</SelectItem>
-                  <SelectItem value="x">X (Twitter)</SelectItem>
-                </SelectContent>
-              </Select>
+
+            <div className="bg-slate-50 border border-slate-100/50 rounded-xl flex-1 flex flex-col items-center justify-center w-full mb-4">
+              <ImageIcon className="w-12 h-12 text-slate-200" />
             </div>
-            <div className="space-y-2">
-              <Label>Format</Label>
-              <Select value={format} onValueChange={setFormat}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="square">Square (1:1)</SelectItem>
-                  <SelectItem value="portrait">Portrait (4:5)</SelectItem>
-                  <SelectItem value="landscape">Landscape (16:9)</SelectItem>
-                  <SelectItem value="story">Story (9:16)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Objective</Label>
-              <Select value={objective} onValueChange={setObjective}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="traffic">Traffic</SelectItem>
-                  <SelectItem value="leads">Lead Generation</SelectItem>
-                  <SelectItem value="awareness">Brand Awareness</SelectItem>
-                </SelectContent>
-              </Select>
+
+            <div className="space-y-1">
+              <h3 className="font-bold text-slate-800 text-lg leading-tight line-clamp-1">{creative.content?.headline || "Creative Variant"}</h3>
+              <p className="text-sm text-slate-500 line-clamp-2">
+                {creative.content?.primary_text}
+              </p>
             </div>
           </div>
-          <Button
-            onClick={generateCreative}
-            disabled={!selectedProject || generating}
-            className="bg-indigo-600 hover:bg-indigo-700"
-          >
-            {generating ? (
-              <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Generating...
-              </>
-            ) : (
-              <>
-                <Sparkles className="w-4 h-4 mr-2" />
-                Generate Creatives
-              </>
-            )}
-          </Button>
-        </CardContent>
-      </Card>
+        ))}
 
-      {/* Generated Results */}
-      {generated && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Generated Creatives</CardTitle>
-            <CardDescription>Review and save the ad variants</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Tabs defaultValue="copy">
-              <TabsList>
-                <TabsTrigger value="copy">Ad Copy Variants</TabsTrigger>
-                <TabsTrigger value="visual">Visual Creative</TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="copy" className="space-y-4 mt-4">
-                {generated.adCopy.map((variant, i) => (
-                  <div key={i} className="border rounded-lg p-4 space-y-3">
-                    <div className="flex items-start justify-between">
-                      <Badge>Variant {i + 1}</Badge>
-                      <div className="flex gap-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            navigator.clipboard.writeText(
-                              `${variant.headline}\n\n${variant.primary_text}\n\n${variant.description}`
-                            );
-                            toast.success("Copied!");
-                          }}
-                        >
-                          <Copy className="w-3 h-3 mr-1" /> Copy
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => saveCreative(variant)}
-                        >
-                          Save
-                        </Button>
-                      </div>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground uppercase font-medium">Headline</p>
-                      <p className="font-bold text-lg">{variant.headline}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground uppercase font-medium">Primary Text</p>
-                      <p>{variant.primary_text}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground uppercase font-medium">Description</p>
-                      <p className="text-sm text-muted-foreground">{variant.description}</p>
-                    </div>
-                    <div>
-                      <Badge variant="secondary">{variant.cta}</Badge>
-                    </div>
-                  </div>
-                ))}
-              </TabsContent>
-
-              <TabsContent value="visual" className="mt-4">
-                <div className="border rounded-lg p-4">
-                  <div
-                    className="mx-auto"
-                    style={{
-                      maxWidth: format === "landscape" ? "600px" : format === "story" ? "338px" : "400px",
-                    }}
-                    dangerouslySetInnerHTML={{ __html: generated.creativeHtml }}
-                  />
-                </div>
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Saved Creatives */}
-      {creatives.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Saved Creatives</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {creatives.map((creative) => (
-                <div key={creative.id} className="border rounded-lg p-4 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="flex gap-2">
-                      <Badge variant="outline">{creative.platform}</Badge>
-                      <Badge variant="secondary">{creative.format}</Badge>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="text-destructive"
-                      onClick={() => deleteCreative(creative.id)}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  </div>
-                  <p className="font-bold">{creative.content?.headline}</p>
-                  <p className="text-sm text-muted-foreground line-clamp-2">
-                    {creative.content?.primary_text}
-                  </p>
-                  {creative.content?.cta && (
-                    <Badge>{creative.content.cta}</Badge>
-                  )}
-                </div>
-              ))}
+        {creatives.length === 0 && !generating && (
+          <div className="col-span-full flex flex-col items-center justify-center h-64 text-slate-400 space-y-4">
+            <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-2">
+              <Sparkles className="w-6 h-6 text-sky-400" />
             </div>
-          </CardContent>
-        </Card>
-      )}
+            <p className="text-lg font-medium text-slate-600">No creatives yet.</p>
+            <p className="text-sm">Use the prompt bar below to generate your first ad creative.</p>
+          </div>
+        )}
+      </div>
+
+      {/* Floating Prompt Bar (Vibiz style) */}
+      <div className="fixed bottom-8 left-[300px] right-8 z-50 flex justify-center pointer-events-none">
+        <div className="w-full max-w-3xl pointer-events-auto shadow-[0_12px_48px_rgba(0,0,0,0.08)] bg-white border border-slate-100 rounded-3xl p-3 flex flex-col gap-3">
+
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 px-1 scrollbar-hide">
+            {["Unleash Innovation", "Seamless Connection", "Create Your Future", "Power in Simplicity"].map((tag) => (
+              <span key={tag} className="whitespace-nowrap px-4 py-1.5 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-semibold rounded-full cursor-pointer transition-colors border border-slate-100">
+                {tag}
+              </span>
+            ))}
+          </div>
+
+          <div className="flex items-start gap-2 bg-slate-50 rounded-2xl p-2 focus-within:ring-2 focus-within:ring-sky-100 transition-shadow">
+            <textarea
+              placeholder="Describe your creative idea..."
+              className="flex-1 bg-transparent border-none outline-none resize-none pt-2 pl-3 text-sm min-h-[50px] text-slate-700 placeholder:text-slate-400 font-medium"
+            />
+            {/* The controls below the textarea inside the same box */}
+          </div>
+
+          <div className="flex items-center justify-between px-2">
+            <div className="flex items-center gap-3">
+              <button className="flex items-center gap-1 text-slate-400 hover:text-slate-600 text-xs font-semibold px-2 py-1 transition-colors">
+                <ImageIcon className="w-3.5 h-3.5" /> Images
+              </button>
+              <button className="flex items-center gap-1 text-slate-400 hover:text-slate-600 text-xs font-semibold px-2 py-1 transition-colors">
+                1x
+              </button>
+              <button className="flex items-center gap-1 text-slate-400 hover:text-slate-600 text-xs font-semibold px-2 py-1 transition-colors">
+                Auto
+              </button>
+            </div>
+
+            <Button
+              className="rounded-full w-10 h-10 bg-sky-200 hover:bg-sky-400 text-sky-700 hover:text-white transition-colors p-0 flex items-center justify-center shrink-0 shadow-sm"
+              onClick={generateCreative}
+              disabled={generating}
+            >
+              {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUp className="w-4 h-4" />}
+            </Button>
+          </div>
+        </div>
+      </div>
+
     </div>
   );
 }

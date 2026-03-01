@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 
 export const GEMINI_MODELS = [
   { value: "gemini-2.5-flash", label: "Gemini 2.5 Flash", description: "Latest stable — fast and capable" },
@@ -16,14 +16,15 @@ const STORAGE_KEY = "equator_gemini_model";
 const DEFAULT_MODEL: GeminiModelValue = "gemini-2.5-flash";
 
 export function useModelPreference() {
-  const [model, setModelState] = useState<GeminiModelValue>(DEFAULT_MODEL);
-
-  useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY) as GeminiModelValue | null;
-    if (stored && GEMINI_MODELS.some((m) => m.value === stored)) {
-      setModelState(stored);
+  const [model, setModelState] = useState<GeminiModelValue>(() => {
+    if (typeof window !== "undefined") {
+      const stored = localStorage.getItem(STORAGE_KEY) as GeminiModelValue | null;
+      if (stored && GEMINI_MODELS.some((m) => m.value === stored)) {
+        return stored;
+      }
     }
-  }, []);
+    return DEFAULT_MODEL;
+  });
 
   function setModel(value: GeminiModelValue) {
     localStorage.setItem(STORAGE_KEY, value);

@@ -2,16 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
 import { useModelPreference } from "@/lib/hooks/useModelPreference";
 import {
   MessageSquare,
-  Send,
+  ArrowUp,
   Bot,
   User,
   Loader2,
@@ -37,6 +34,12 @@ export default function ChatPage() {
         .select("*")
         .order("created_at", { ascending: false });
       setProjects(data || []);
+
+      // Auto-select first project if available
+      if (data && data.length > 0) {
+        setSelectedProject(data[0].id);
+      }
+
       setPageLoading(false);
     }
     load();
@@ -100,7 +103,7 @@ export default function ChatPage() {
           .eq("id", selectedProject);
       }
     } catch {
-      toast.error("Chat failed");
+      toast.error("Chat failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -108,125 +111,165 @@ export default function ChatPage() {
 
   if (pageLoading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full" />
+      <div className="flex items-center justify-center h-[80vh]">
+        <Loader2 className="animate-spin text-sky-500 w-10 h-10" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 h-[calc(100vh-8rem)] flex flex-col">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">AI Chat</h1>
-          <p className="text-muted-foreground mt-1">
-            Chat with Equator AI to manage your marketing
-          </p>
+    <div className="relative min-h-[90vh] pb-8 flex flex-col">
+      {/* Top Header */}
+      <div className="flex items-center justify-between mb-8 shrink-0">
+        <div className="flex items-center gap-2 text-sm text-slate-500 font-medium">
+          <span>Home</span>
+          <span>/</span>
+          <span className="text-slate-900 flex items-center gap-1">
+            <MessageSquare className="w-4 h-4" /> AI Chat
+          </span>
         </div>
-        <div className="w-64">
-          <Select value={selectedProject} onValueChange={setSelectedProject}>
-            <SelectTrigger>
-              <SelectValue placeholder="Select a project" />
-            </SelectTrigger>
-            <SelectContent>
-              {projects.map((p) => (
-                <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+
+        {projects.length > 0 && (
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-semibold text-slate-500">Project:</span>
+            <Select value={selectedProject} onValueChange={setSelectedProject}>
+              <SelectTrigger className="w-[200px] h-9 rounded-full bg-white border-slate-200 shadow-sm focus:ring-sky-500 font-medium">
+                <SelectValue placeholder="Select context" />
+              </SelectTrigger>
+              <SelectContent className="rounded-2xl border-slate-100 shadow-xl">
+                {projects.map((p) => (
+                  <SelectItem key={p.id} value={p.id} className="rounded-xl cursor-pointer">
+                    {p.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
       </div>
 
       {!selectedProject ? (
-        <Card className="flex-1 flex items-center justify-center">
-          <CardContent className="text-center">
-            <MessageSquare className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-            <h3 className="text-lg font-semibold mb-2">Select a Project</h3>
-            <p className="text-muted-foreground">
-              Choose a project to start chatting with Equator AI
-            </p>
-          </CardContent>
-        </Card>
+        <div className="flex-1 card-soft flex flex-col items-center justify-center p-12 text-center">
+          <div className="w-20 h-20 rounded-full bg-slate-50 flex items-center justify-center mb-6 shadow-inner">
+            <MessageSquare className="w-10 h-10 text-slate-300" />
+          </div>
+          <h2 className="text-3xl font-semibold text-slate-800 font-[family-name:var(--font-playfair)] tracking-tight mb-2">
+            Select a <span className="italic">Project</span>
+          </h2>
+          <p className="text-slate-500 max-w-sm mb-8">
+            Please select a project context from the top right to begin chatting with Equator AI.
+          </p>
+        </div>
       ) : (
-        <Card className="flex-1 flex flex-col overflow-hidden">
-          <CardHeader className="border-b py-3">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-indigo-500" />
-              Equator AI &middot; {projects.find((p) => p.id === selectedProject)?.name}
-            </CardTitle>
-          </CardHeader>
-          <ScrollArea className="flex-1 p-4">
-            <div className="space-y-4 pb-4">
-              {messages.length === 0 && (
-                <div className="text-center py-12 text-muted-foreground">
-                  <Bot className="w-10 h-10 mx-auto mb-3 text-indigo-400" />
-                  <p>Start a conversation! Ask me to:</p>
-                  <ul className="mt-2 space-y-1 text-sm">
-                    <li>&bull; Generate a landing page</li>
-                    <li>&bull; Create ad creatives</li>
-                    <li>&bull; Plan a campaign</li>
-                    <li>&bull; Suggest marketing strategies</li>
-                  </ul>
-                </div>
-              )}
-              {messages.map((msg, i) => (
-                <div
-                  key={i}
-                  className={`flex gap-3 ${
-                    msg.role === "user" ? "justify-end" : "justify-start"
-                  }`}
-                >
-                  {msg.role === "assistant" && (
-                    <div className="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900 flex items-center justify-center flex-shrink-0">
-                      <Bot className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                    </div>
-                  )}
-                  <div
-                    className={`max-w-[75%] rounded-xl px-4 py-2.5 text-sm ${
-                      msg.role === "user"
-                        ? "bg-indigo-600 text-white"
-                        : "bg-muted"
-                    }`}
-                  >
-                    <p className="whitespace-pre-wrap">{msg.content}</p>
-                  </div>
-                  {msg.role === "user" && (
-                    <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center flex-shrink-0">
-                      <User className="w-4 h-4" />
-                    </div>
-                  )}
-                </div>
-              ))}
-              {loading && (
-                <div className="flex gap-3">
-                  <div className="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900 flex items-center justify-center">
-                    <Bot className="w-4 h-4 text-indigo-600" />
-                  </div>
-                  <div className="bg-muted rounded-xl px-4 py-2.5">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  </div>
-                </div>
-              )}
+        <div className="flex-1 flex flex-col relative">
+          {/* Chat Area inside a bento card */}
+          <div className="flex-1 card-soft flex flex-col overflow-hidden mb-[100px] relative">
+
+            {/* Subtle background glow inside chat */}
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-64 bg-sky-200/20 blur-3xl rounded-full pointer-events-none" />
+
+            <div className="px-6 py-4 border-b border-slate-100/50 flex items-center gap-3 bg-white/50 backdrop-blur-sm z-10">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-sky-400 to-blue-500 flex items-center justify-center shadow-sm">
+                <Sparkles className="w-4 h-4 text-white" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-slate-800 leading-tight">Equator Agent</h3>
+                <p className="text-xs font-medium text-slate-400">Context: {projects.find(p => p.id === selectedProject)?.name}</p>
+              </div>
             </div>
-          </ScrollArea>
-          <form onSubmit={sendMessage} className="border-t p-3 flex gap-2">
-            <Input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about marketing, generate content, plan campaigns..."
-              disabled={loading}
-              className="flex-1"
-            />
-            <Button
-              type="submit"
-              size="icon"
-              disabled={!input.trim() || loading}
-              className="bg-indigo-600 hover:bg-indigo-700"
-            >
-              <Send className="w-4 h-4" />
-            </Button>
-          </form>
-        </Card>
+
+            <ScrollArea className="flex-1 p-6 z-10">
+              <div className="space-y-6 max-w-3xl mx-auto pb-4">
+                {messages.length === 0 && (
+                  <div className="text-center py-20 flex flex-col items-center">
+                    <div className="w-16 h-16 rounded-3xl bg-sky-50 flex items-center justify-center border border-sky-100 mb-6 rotate-12">
+                      <Bot className="w-8 h-8 text-sky-500 -rotate-12" />
+                    </div>
+                    <h3 className="text-2xl font-semibold text-slate-800 font-[family-name:var(--font-playfair)] tracking-tight mb-2">
+                      How can I <span className="italic">help you</span> today?
+                    </h3>
+                    <p className="text-slate-500 mb-8">I can generate landing pages, creatives, or give strategic advice.</p>
+
+                    <div className="flex flex-wrap justify-center gap-2 max-w-lg">
+                      {["Generate a landing page hook", "Create ad creatives for FB", "Plan a Black Friday campaign"].map(suggestion => (
+                        <button
+                          key={suggestion}
+                          onClick={() => setInput(suggestion)}
+                          className="px-4 py-2 bg-white border border-slate-200 rounded-full text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-sky-600 transition-colors shadow-sm"
+                        >
+                          {suggestion}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {messages.map((msg, i) => (
+                  <div
+                    key={i}
+                    className={`flex gap-4 ${msg.role === "user" ? "flex-row-reverse" : "flex-row"
+                      }`}
+                  >
+                    {/* Avatar */}
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 shadow-sm ${msg.role === "user" ? "bg-slate-800 text-white" : "bg-gradient-to-tr from-sky-400 to-blue-500 text-white"
+                      }`}>
+                      {msg.role === "user" ? <User className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
+                    </div>
+
+                    {/* Bubble */}
+                    <div
+                      className={`max-w-[80%] px-5 py-3.5 text-[15px] leading-relaxed relative ${msg.role === "user"
+                        ? "bg-slate-100 text-slate-800 rounded-2xl rounded-tr-sm"
+                        : "bg-white border border-slate-200 text-slate-700 shadow-sm rounded-2xl rounded-tl-sm"
+                        }`}
+                    >
+                      <p className="whitespace-pre-wrap">{msg.content}</p>
+                    </div>
+                  </div>
+                ))}
+
+                {loading && (
+                  <div className="flex gap-4">
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-sky-400 to-blue-500 flex items-center justify-center shrink-0 shadow-sm">
+                      <Sparkles className="w-4 h-4 text-white" />
+                    </div>
+                    <div className="bg-white border border-slate-200 rounded-2xl rounded-tl-sm px-5 py-3.5 shadow-sm flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-sky-400 animate-bounce" style={{ animationDelay: '0ms' }} />
+                      <div className="w-2 h-2 rounded-full bg-sky-400 animate-bounce" style={{ animationDelay: '150ms' }} />
+                      <div className="w-2 h-2 rounded-full bg-sky-400 animate-bounce" style={{ animationDelay: '300ms' }} />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </ScrollArea>
+          </div>
+
+          {/* Floating Input Dock (Vibiz aesthetic) */}
+          <div className="fixed bottom-8 left-[300px] right-8 z-50 flex justify-center pointer-events-none">
+            <div className="w-full max-w-4xl pointer-events-auto">
+              <form onSubmit={sendMessage} className="relative flex items-center bg-white/90 backdrop-blur-xl shadow-[0_8px_32px_-4px_rgba(0,0,0,0.1)] rounded-full border border-slate-200/60 p-2 pl-6">
+                <input
+                  type="text"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder="Ask the agent to build, design, or strategize..."
+                  disabled={loading}
+                  className="flex-1 bg-transparent border-none outline-none text-[15px] font-medium text-slate-800 placeholder:text-slate-400"
+                />
+                <Button
+                  type="submit"
+                  disabled={!input.trim() || loading}
+                  className="rounded-full w-12 h-12 bg-sky-500 hover:bg-sky-600 flex items-center justify-center p-0 shadow-md transition-transform active:scale-95 shrink-0 ml-2 disabled:opacity-50"
+                >
+                  {loading ? <Loader2 className="w-5 h-5 text-white animate-spin" /> : <ArrowUp className="w-5 h-5 text-white" />}
+                </Button>
+              </form>
+              <div className="text-center mt-3">
+                <p className="text-[11px] font-medium text-slate-400 uppercase tracking-widest">Equator AI can make mistakes. Verify important info.</p>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import { useDropzone } from "react-dropzone";
-import { ImageIcon, X, Upload } from "lucide-react";
+import { X, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
 
@@ -50,11 +50,10 @@ export function ImageUploader({
       {/* Drop zone */}
       <div
         {...getRootProps()}
-        className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-colors ${
-          isDragActive
+        className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-colors ${isDragActive
             ? "border-indigo-500 bg-indigo-50 dark:bg-indigo-950/30"
             : "border-border hover:border-indigo-300 hover:bg-accent/50"
-        } ${images.length >= maxImages ? "opacity-50 cursor-not-allowed" : ""}`}
+          } ${images.length >= maxImages ? "opacity-50 cursor-not-allowed" : ""}`}
       >
         <input {...getInputProps()} />
         <Upload className="w-10 h-10 mx-auto text-muted-foreground mb-4" />

@@ -1,5 +1,6 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
+import Script from "next/script";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -80,7 +81,7 @@ export default async function PublicLandingPage({
   return (
     <html>
       <head>
-        <script src="https://cdn.tailwindcss.com" />
+        <Script src="https://cdn.tailwindcss.com" strategy="beforeInteractive" />
         <style
           dangerouslySetInnerHTML={{
             __html: `body{margin:0;font-family:system-ui,-apple-system,sans-serif;} ${page.css_content || ""}`,

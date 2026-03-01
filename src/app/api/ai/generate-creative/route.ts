@@ -6,7 +6,7 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
 export async function POST(request: NextRequest) {
   try {
-    const { brandData, platform, format, objective, productImages, model: modelId } = await request.json();
+    const { brandData, platform, format, objective, model: modelId } = await request.json();
 
     const model = genAI.getGenerativeModel({ model: resolveModel(modelId) });
 

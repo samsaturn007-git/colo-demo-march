@@ -5,16 +5,17 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import {
   FileText,
   Sparkles,
   Megaphone,
   Check,
   ArrowRight,
+  FolderOpen,
+  ChevronRight,
+  LayoutGrid
 } from "lucide-react";
 import toast from "react-hot-toast";
 import type { Project } from "@/types";
@@ -46,155 +47,209 @@ export default function ProjectDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full" />
+      <div className="flex items-center justify-center h-[80vh]">
+        <div className="animate-spin w-10 h-10 border-4 border-sky-500 border-t-transparent rounded-full" />
       </div>
     );
   }
 
   if (!project) {
-    return <div className="text-center py-16">Project not found</div>;
+    return (
+      <div className="flex flex-col items-center justify-center h-[60vh] text-center">
+        <FolderOpen className="w-16 h-16 text-slate-200 mb-4" />
+        <h2 className="text-2xl font-semibold text-slate-800 font-[family-name:var(--font-playfair)] italic">Project not found</h2>
+        <p className="text-slate-500 mt-2">The project you are looking for does not exist.</p>
+        <Link href="/dashboard" className="mt-6 text-sky-500 font-medium hover:text-sky-600 transition-colors flex items-center gap-1">
+          Return to Dashboard <ArrowRight className="w-4 h-4" />
+        </Link>
+      </div>
+    );
   }
 
   const brand = project.brand_data;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold">{project.name}</h1>
-        {brand && (
-          <p className="text-muted-foreground mt-1">
-            {brand.industry} &middot; {brand.tone} tone
-          </p>
-        )}
+    <div className="relative min-h-[90vh] pb-32">
+      {/* Top Header */}
+      <div className="flex items-center justify-between mb-8 shrink-0">
+        <div className="flex items-center gap-2 text-sm text-slate-500 font-medium">
+          <Link href="/dashboard" className="hover:text-slate-900 transition-colors">Home</Link>
+          <span>/</span>
+          <span className="text-slate-900 flex items-center gap-1">
+            <LayoutGrid className="w-4 h-4" /> {project.name}
+          </span>
+        </div>
       </div>
 
-      {/* Quick actions */}
-      <div className="grid gap-3 md:grid-cols-3">
-        <Link href={`/funnels?project=${project.id}`}>
-          <Card className="hover:border-indigo-200 dark:hover:border-indigo-800 transition-colors cursor-pointer h-full">
-            <CardContent className="flex items-center gap-3 py-4">
-              <FileText className="w-8 h-8 text-blue-500" />
-              <div>
-                <p className="font-semibold">Generate Landing Page</p>
-                <p className="text-sm text-muted-foreground">AI-powered pages</p>
-              </div>
-              <ArrowRight className="w-4 h-4 ml-auto text-muted-foreground" />
-            </CardContent>
-          </Card>
-        </Link>
-        <Link href={`/creatives?project=${project.id}`}>
-          <Card className="hover:border-indigo-200 dark:hover:border-indigo-800 transition-colors cursor-pointer h-full">
-            <CardContent className="flex items-center gap-3 py-4">
-              <Sparkles className="w-8 h-8 text-purple-500" />
-              <div>
-                <p className="font-semibold">Generate Ad Creatives</p>
-                <p className="text-sm text-muted-foreground">Images & copy</p>
-              </div>
-              <ArrowRight className="w-4 h-4 ml-auto text-muted-foreground" />
-            </CardContent>
-          </Card>
-        </Link>
-        <Link href={`/campaigns?project=${project.id}`}>
-          <Card className="hover:border-indigo-200 dark:hover:border-indigo-800 transition-colors cursor-pointer h-full">
-            <CardContent className="flex items-center gap-3 py-4">
-              <Megaphone className="w-8 h-8 text-orange-500" />
-              <div>
-                <p className="font-semibold">Create Campaign</p>
-                <p className="text-sm text-muted-foreground">Plan & export</p>
-              </div>
-              <ArrowRight className="w-4 h-4 ml-auto text-muted-foreground" />
-            </CardContent>
-          </Card>
-        </Link>
-      </div>
+      {/* Hero Header */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 relative">
+        <div className="absolute -left-20 -top-20 w-64 h-64 bg-sky-200/20 rounded-full blur-3xl pointer-events-none -z-10" />
 
-      {/* Brand Profile */}
-      {brand && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Brand Profile</CardTitle>
-            <CardDescription>AI-generated brand identity from your images</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="grid gap-4 md:grid-cols-2">
-              <div>
-                <p className="text-xs uppercase text-muted-foreground font-medium">Industry</p>
-                <p className="font-medium">{brand.industry}</p>
-              </div>
-              <div>
-                <p className="text-xs uppercase text-muted-foreground font-medium">Tone</p>
-                <p className="font-medium">{brand.tone}</p>
-              </div>
-              <div>
-                <p className="text-xs uppercase text-muted-foreground font-medium">Target Audience</p>
-                <p className="font-medium">{brand.target_audience}</p>
-              </div>
-              <div>
-                <p className="text-xs uppercase text-muted-foreground font-medium">Mood</p>
-                <p className="font-medium">{brand.mood}</p>
-              </div>
+        <div>
+          <h1 className="text-5xl font-semibold text-slate-900 font-[family-name:var(--font-playfair)] tracking-tight mb-3">
+            {project.name.split(' ').map((word, i) => i === 0 ? <span key={i} className="italic">{word} </span> : word + ' ')}
+          </h1>
+          {brand ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge className="bg-sky-50 text-sky-600 border border-sky-100 shadow-none hover:bg-sky-100 rounded-full px-3">{brand.industry}</Badge>
+              <Badge className="bg-purple-50 text-purple-600 border border-purple-100 shadow-none hover:bg-purple-100 rounded-full px-3">{brand.tone} tone</Badge>
             </div>
+          ) : (
+            <p className="text-slate-500">Project details loading...</p>
+          )}
+        </div>
 
-            <Separator />
+        <div className="flex gap-3">
+          <Link href={`/funnels?project=${project.id}`}>
+            <Button className="rounded-full bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold shadow-sm transition-all">
+              Create Page
+            </Button>
+          </Link>
+          <Link href={`/campaigns?project=${project.id}`}>
+            <Button className="rounded-full bg-sky-500 hover:bg-sky-600 text-white shadow-md shadow-sky-500/20 font-semibold transition-all">
+              Launch Campaign <ArrowRight className="w-4 h-4 ml-2" />
+            </Button>
+          </Link>
+        </div>
+      </div>
 
+      {/* Quick Action Bento */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <Link href={`/funnels?project=${project.id}`} className="block">
+          <div className="card-soft p-6 flex flex-col justify-between group hover:-translate-y-1 hover:shadow-lg transition-all h-full min-h-[160px] relative overflow-hidden">
+            <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-blue-50 rounded-full -z-10 group-hover:scale-150 transition-transform duration-500" />
+            <div className="flex items-center justify-between mb-4">
+              <div className="w-12 h-12 rounded-2xl bg-blue-100 flex items-center justify-center">
+                <FileText className="w-6 h-6 text-blue-600" />
+              </div>
+              <ChevronRight className="w-5 h-5 text-slate-300 group-hover:text-blue-500 group-hover:translate-x-1 transition-all" />
+            </div>
             <div>
-              <p className="text-xs uppercase text-muted-foreground font-medium mb-2">Description</p>
-              <p>{brand.product_description}</p>
+              <h3 className="font-bold text-slate-800 text-lg">Landing Pages</h3>
+              <p className="text-sm text-slate-500 font-medium">Generate AI layouts</p>
+            </div>
+          </div>
+        </Link>
+        <Link href={`/creatives?project=${project.id}`} className="block">
+          <div className="card-soft p-6 flex flex-col justify-between group hover:-translate-y-1 hover:shadow-lg transition-all h-full min-h-[160px] relative overflow-hidden">
+            <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-purple-50 rounded-full -z-10 group-hover:scale-150 transition-transform duration-500" />
+            <div className="flex items-center justify-between mb-4">
+              <div className="w-12 h-12 rounded-2xl bg-purple-100 flex items-center justify-center">
+                <Sparkles className="w-6 h-6 text-purple-600" />
+              </div>
+              <ChevronRight className="w-5 h-5 text-slate-300 group-hover:text-purple-500 group-hover:translate-x-1 transition-all" />
+            </div>
+            <div>
+              <h3 className="font-bold text-slate-800 text-lg">Ad Creatives</h3>
+              <p className="text-sm text-slate-500 font-medium">Generate visual assets</p>
+            </div>
+          </div>
+        </Link>
+        <Link href={`/campaigns?project=${project.id}`} className="block">
+          <div className="card-soft p-6 flex flex-col justify-between group hover:-translate-y-1 hover:shadow-lg transition-all h-full min-h-[160px] relative overflow-hidden">
+            <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-orange-50 rounded-full -z-10 group-hover:scale-150 transition-transform duration-500" />
+            <div className="flex items-center justify-between mb-4">
+              <div className="w-12 h-12 rounded-2xl bg-orange-100 flex items-center justify-center">
+                <Megaphone className="w-6 h-6 text-orange-600" />
+              </div>
+              <ChevronRight className="w-5 h-5 text-slate-300 group-hover:text-orange-500 group-hover:translate-x-1 transition-all" />
+            </div>
+            <div>
+              <h3 className="font-bold text-slate-800 text-lg">Campaigns</h3>
+              <p className="text-sm text-slate-500 font-medium">Publish and track</p>
+            </div>
+          </div>
+        </Link>
+      </div>
+
+      {brand && (
+        <div className="bento-card mb-8 overflow-hidden">
+          <div className="p-8 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+            <div>
+              <h2 className="text-2xl font-semibold text-slate-800 font-[family-name:var(--font-playfair)] italic tracking-tight">Brand Identity</h2>
+              <p className="text-slate-500 font-medium mt-1 text-sm">AI-extracted core insights</p>
+            </div>
+          </div>
+
+          <div className="p-8 grid md:grid-cols-2 gap-12">
+            <div className="space-y-6">
+              <div>
+                <h4 className="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-2">Target Audience</h4>
+                <p className="text-slate-800 font-medium leading-relaxed">{brand.target_audience}</p>
+              </div>
+              <div>
+                <h4 className="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-2">Vibe & Mood</h4>
+                <p className="text-slate-800 font-medium leading-relaxed">{brand.mood}</p>
+              </div>
+              <div>
+                <h4 className="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-2">Description</h4>
+                <p className="text-slate-600 text-sm leading-relaxed">{brand.product_description}</p>
+              </div>
             </div>
 
-            {brand.colors && brand.colors.length > 0 && (
-              <div>
-                <p className="text-xs uppercase text-muted-foreground font-medium mb-2">Brand Colors</p>
-                <div className="flex gap-3">
-                  {brand.colors.map((color) => (
-                    <div key={color} className="text-center">
-                      <div
-                        className="w-12 h-12 rounded-lg border shadow-sm"
-                        style={{ backgroundColor: color }}
-                      />
-                      <span className="text-xs text-muted-foreground mt-1 block">{color}</span>
-                    </div>
-                  ))}
+            <div className="space-y-8">
+              {brand.usps && brand.usps.length > 0 && (
+                <div>
+                  <h4 className="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-4">Unique Selling Points</h4>
+                  <ul className="space-y-3">
+                    {brand.usps.map((usp, i) => (
+                      <li key={i} className="flex items-start gap-3">
+                        <div className="mt-0.5 min-w-5 w-5 h-5 rounded-full bg-green-100 flex items-center justify-center">
+                          <Check className="w-3 h-3 text-green-600" />
+                        </div>
+                        <span className="text-slate-700 text-sm font-medium leading-relaxed">{usp}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-              </div>
-            )}
+              )}
 
-            {brand.usps && brand.usps.length > 0 && (
-              <div>
-                <p className="text-xs uppercase text-muted-foreground font-medium mb-2">Unique Selling Points</p>
-                <ul className="space-y-1.5">
-                  {brand.usps.map((usp, i) => (
-                    <li key={i} className="flex items-start gap-2 text-sm">
-                      <Check className="w-4 h-4 text-green-500 mt-0.5 flex-shrink-0" />
-                      {usp}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+              {brand.colors && brand.colors.length > 0 && (
+                <div>
+                  <h4 className="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-4">Color Palette</h4>
+                  <div className="flex gap-4">
+                    {brand.colors.map(color => (
+                      <div key={color} className="flex flex-col items-center gap-2 group cursor-pointer">
+                        <div
+                          className="w-14 h-14 rounded-2xl shadow-sm border border-slate-200/50 group-hover:scale-110 transition-transform"
+                          style={{ backgroundColor: color }}
+                        />
+                        <span className="text-[10px] font-mono font-medium text-slate-400 group-hover:text-slate-600 uppercase transition-colors">{color}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       )}
 
-      {/* Uploaded Images */}
       {project.uploaded_images && project.uploaded_images.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Uploaded Images</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              {project.uploaded_images.map((url, i) => (
-                <div key={i} className="relative aspect-square rounded-lg overflow-hidden border">
-                  <Image src={url} alt={`Product ${i + 1}`} fill className="object-cover" />
-                </div>
-              ))}
+        <div className="card-soft p-8">
+          <div className="mb-6 flex items-end justify-between">
+            <div>
+              <h2 className="text-xl font-semibold text-slate-800 font-[family-name:var(--font-playfair)] italic">Brand Assets</h2>
+              <p className="text-sm font-medium text-slate-500 mt-1">Uploaded images anchoring the brand.</p>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+            {project.uploaded_images.map((url, i) => (
+              <div key={i} className="group relative aspect-square rounded-2xl overflow-hidden border border-slate-200/60 bg-slate-50 hover:shadow-md transition-shadow">
+                <Image src={url} alt={`Asset ${i}`} fill className="object-cover group-hover:scale-105 transition-transform duration-500" />
+                <div className="absolute inset-0 bg-black/5 opacity-0 group-hover:opacity-100 transition-opacity" />
+              </div>
+            ))}
+            <div className="relative aspect-square rounded-2xl border-2 border-dashed border-slate-200 flex flex-col items-center justify-center text-slate-400 hover:text-sky-500 hover:border-sky-200 hover:bg-sky-50/50 transition-colors cursor-pointer group">
+              <div className="w-10 h-10 rounded-full bg-slate-100 group-hover:bg-sky-100 flex items-center justify-center mb-2 transition-colors">
+                <Sparkles className="w-4 h-4" />
+              </div>
+              <span className="text-xs font-semibold">Add more</span>
+            </div>
+          </div>
+        </div>
       )}
+
     </div>
   );
 }

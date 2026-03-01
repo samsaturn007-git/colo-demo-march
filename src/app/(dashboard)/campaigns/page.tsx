@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -18,12 +18,9 @@ import {
   Trash2,
   Download,
   Target,
-  Users,
-  Eye,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import type { Project, Campaign, AdCreative, LandingPage } from "@/types";
-import JSZip from "jszip";
 
 export default function CampaignsPage() {
   return (
@@ -173,8 +170,8 @@ ${JSON.stringify(campaign.target_audience, null, 2)}
 AD CREATIVES (${campaignCreatives.length})
 -----------------------------------------
 ${campaignCreatives
-  .map(
-    (c, i) => `
+        .map(
+          (c, i) => `
 Creative ${i + 1}:
   Platform: ${c.platform}
   Format: ${c.format}
@@ -182,8 +179,8 @@ Creative ${i + 1}:
   Primary Text: ${c.content?.primary_text || "N/A"}
   CTA: ${c.content?.cta || "N/A"}
 `
-  )
-  .join("")}
+        )
+        .join("")}
 `.trim();
 
     const blob = new Blob([brief], { type: "text/plain" });
