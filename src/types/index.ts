@@ -61,6 +61,7 @@ export interface AdCreative {
     cta: string;
     description?: string;
   };
+  creative_html?: string;
   image_url: string | null;
   status: "draft" | "approved";
   created_at: string;
@@ -80,6 +81,9 @@ export interface Campaign {
     description: string;
   };
   budget: number;
+  bid_strategy: "cpc" | "cpm" | "cpa";
+  start_date: string | null;
+  end_date: string | null;
   creatives: string[];
   landing_page_id: string | null;
   status: "draft" | "active" | "paused";
@@ -94,6 +98,9 @@ export interface Lead {
   name: string;
   email: string;
   phone: string | null;
+  score: number;
+  quality: "hot" | "warm" | "cold";
+  notes: string;
   utm_source: string | null;
   utm_medium: string | null;
   utm_campaign: string | null;

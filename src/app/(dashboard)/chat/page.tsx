@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -26,6 +27,7 @@ export default function ChatPage() {
   const [pageLoading, setPageLoading] = useState(true);
   const supabase = createClient();
   const { model } = useModelPreference();
+  const searchParams = useSearchParams();
 
   useEffect(() => {
     async function load() {
@@ -35,8 +37,11 @@ export default function ChatPage() {
         .order("created_at", { ascending: false });
       setProjects(data || []);
 
-      // Auto-select first project if available
-      if (data && data.length > 0) {
+      // Auto-select project from URL param, or first project
+      const projectParam = searchParams.get("project");
+      if (projectParam && data?.some((p) => p.id === projectParam)) {
+        setSelectedProject(projectParam);
+      } else if (data && data.length > 0) {
         setSelectedProject(data[0].id);
       }
 

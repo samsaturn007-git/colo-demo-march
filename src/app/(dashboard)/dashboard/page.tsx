@@ -26,6 +26,8 @@ import {
   BarChart3,
   Layers,
   Calendar,
+  CheckCircle2,
+  Circle,
 } from "lucide-react";
 import { formatDistanceToNow, format } from "date-fns";
 
@@ -630,6 +632,55 @@ export default function DashboardPage() {
           </Link>
         </div>
       </motion.div>
+
+      {/* Onboarding Checklist - only show when not everything is done */}
+      {(stats.projects === 0 || stats.landingPages === 0 || stats.creatives === 0 || stats.leads === 0 || stats.campaigns === 0) && (
+        <motion.div variants={itemVariants} className="mb-8">
+          <div className="bg-white dark:bg-slate-900/90 backdrop-blur-xl rounded-2xl border border-slate-100 dark:border-slate-800/80 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] p-6">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-1.5 bg-pink-50 dark:bg-pink-500/10 rounded-lg">
+                <Zap className="w-4 h-4 text-pink-500" />
+              </div>
+              <div>
+                <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Getting Started</h2>
+                <p className="text-xs text-slate-500">Complete these steps to unlock the full potential of Equator</p>
+              </div>
+              <span className="ml-auto text-xs font-medium text-slate-400">
+                {[stats.projects > 0, stats.creatives > 0, stats.landingPages > 0, stats.campaigns > 0, stats.leads > 0].filter(Boolean).length}/5
+              </span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+              {[
+                { done: stats.projects > 0, label: "Create a project", desc: "Upload product images", href: "/projects/new" },
+                { done: stats.creatives > 0, label: "Generate creatives", desc: "AI ad copy & visuals", href: "/creatives" },
+                { done: stats.landingPages > 0, label: "Build a landing page", desc: "AI-powered pages", href: "/funnels" },
+                { done: stats.campaigns > 0, label: "Launch a campaign", desc: "Plan your ads", href: "/campaigns" },
+                { done: stats.leads > 0, label: "Capture a lead", desc: "Publish & share a page", href: "/leads" },
+              ].map((step) => (
+                <Link key={step.label} href={step.href}>
+                  <div className={`flex items-center gap-3 p-3 rounded-xl border transition-all cursor-pointer ${
+                    step.done
+                      ? "border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/50 dark:bg-emerald-500/5"
+                      : "border-slate-100 dark:border-slate-800 hover:border-pink-200 dark:hover:border-pink-500/30 hover:bg-pink-50/50 dark:hover:bg-pink-500/5"
+                  }`}>
+                    {step.done ? (
+                      <CheckCircle2 className="w-5 h-5 text-emerald-500 flex-shrink-0" />
+                    ) : (
+                      <Circle className="w-5 h-5 text-slate-300 dark:text-slate-600 flex-shrink-0" />
+                    )}
+                    <div className="min-w-0">
+                      <p className={`text-xs font-semibold ${step.done ? "text-emerald-700 dark:text-emerald-400 line-through" : "text-slate-700 dark:text-slate-200"}`}>
+                        {step.label}
+                      </p>
+                      <p className="text-[10px] text-slate-500 truncate">{step.desc}</p>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </motion.div>
+      )}
 
       {/* Bottom Grid: Recent Activity + Recent Projects */}
       <motion.div

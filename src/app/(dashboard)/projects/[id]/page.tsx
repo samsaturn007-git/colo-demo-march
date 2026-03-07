@@ -8,6 +8,11 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { motion, Variants, AnimatePresence } from "framer-motion";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useDropzone } from "react-dropzone";
 import {
   FileText,
   Sparkles,
@@ -25,9 +30,14 @@ import {
   X,
   ZoomIn,
   ImageIcon,
+  Pencil,
+  Upload,
+  Loader2,
+  BarChart3,
+  Trash2,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import type { Project } from "@/types";
+import type { Project, BrandData } from "@/types";
 
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
@@ -214,7 +224,17 @@ export default function ProjectDetailPage() {
   const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [editingBrand, setEditingBrand] = useState(false);
+  const [editBrand, setEditBrand] = useState<BrandData | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [projectStats, setProjectStats] = useState({ pages: 0, creatives: 0, leads: 0, campaigns: 0 });
   const supabase = createClient();
+
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+    accept: { "image/*": [".png", ".jpg", ".jpeg", ".webp"] },
+    onDrop: uploadImages,
+    noClick: false,
+  });
 
   useEffect(() => {
     async function load() {
@@ -228,12 +248,126 @@ export default function ProjectDetailPage() {
         toast.error(error.message);
       } else {
         setProject(data);
+        const [pagesRes, creativesRes, leadsRes, campaignsRes] = await Promise.all([
+          supabase.from("landing_pages").select("id", { count: "exact", head: true }).eq("project_id", id),
+          supabase.from("ad_creatives").select("id", { count: "exact", head: true }).eq("project_id", id),
+          supabase.from("leads").select("id", { count: "exact", head: true }).eq("project_id", id),
+          supabase.from("campaigns").select("id", { count: "exact", head: true }).eq("project_id", id),
+        ]);
+        setProjectStats({
+          pages: pagesRes.count || 0,
+          creatives: creativesRes.count || 0,
+          leads: leadsRes.count || 0,
+          campaigns: campaignsRes.count || 0,
+        });
       }
       setLoading(false);
     }
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  function startEditBrand() {
+    if (!project?.brand_data) return;
+    setEditBrand({ ...project.brand_data });
+    setEditingBrand(true);
+  }
+
+  async function saveBrandEdit() {
+    if (!project || !editBrand) return;
+    const { error } = await supabase
+      .from("projects")
+      .update({ brand_data: editBrand })
+      .eq("id", project.id);
+
+    if (error) {
+      toast.error(error.message);
+    } else {
+      setProject({ ...project, brand_data: editBrand });
+      setEditingBrand(false);
+      toast.success("Brand data updated!");
+    }
+  }
+
+  async function uploadImages(files: File[]) {
+    if (!project) return;
+    setUploading(true);
+
+    try {
+      const uploadedUrls: string[] = [];
+      for (const file of files) {
+        const fileName = `${project.id}/${Date.now()}-${file.name}`;
+        const { error: uploadError } = await supabase.storage
+          .from("project-images")
+          .upload(fileName, file);
+
+        if (uploadError) {
+          toast.error(`Failed to upload ${file.name}`);
+          continue;
+        }
+
+        const { data: urlData } = supabase.storage
+          .from("project-images")
+          .getPublicUrl(fileName);
+
+        uploadedUrls.push(urlData.publicUrl);
+      }
+
+      if (uploadedUrls.length > 0) {
+        const newImages = [...(project.uploaded_images || []), ...uploadedUrls];
+        const { error } = await supabase
+          .from("projects")
+          .update({ uploaded_images: newImages })
+          .eq("id", project.id);
+
+        if (error) {
+          toast.error(error.message);
+        } else {
+          setProject({ ...project, uploaded_images: newImages });
+          toast.success(`${uploadedUrls.length} image(s) uploaded!`);
+        }
+      }
+    } catch {
+      toast.error("Upload failed");
+    }
+    setUploading(false);
+  }
+
+  async function deleteImage(index: number) {
+    if (!project) return;
+    const newImages = project.uploaded_images.filter((_, i) => i !== index);
+    const { error } = await supabase
+      .from("projects")
+      .update({ uploaded_images: newImages })
+      .eq("id", project.id);
+
+    if (error) {
+      toast.error(error.message);
+    } else {
+      setProject({ ...project, uploaded_images: newImages });
+      toast.success("Image removed");
+    }
+  }
+
+  async function deleteProject() {
+    if (!project) return;
+    if (!confirm("Delete this project and all associated data?")) return;
+
+    await Promise.all([
+      supabase.from("leads").delete().eq("project_id", project.id),
+      supabase.from("ad_creatives").delete().eq("project_id", project.id),
+      supabase.from("landing_pages").delete().eq("project_id", project.id),
+      supabase.from("campaigns").delete().eq("project_id", project.id),
+    ]);
+
+    const { error } = await supabase.from("projects").delete().eq("id", project.id);
+    if (error) {
+      toast.error(error.message);
+    } else {
+      toast.success("Project deleted");
+      window.location.href = "/projects";
+    }
+  }
 
   const copyColor = useCallback((color: string) => {
     navigator.clipboard.writeText(color);
@@ -318,6 +452,15 @@ export default function ProjectDetailPage() {
 
         <div className="flex gap-3">
           <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
+            <Button
+              onClick={deleteProject}
+              className="rounded-xl bg-white dark:bg-slate-900/80 border border-red-200 dark:border-red-500/30 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 font-semibold shadow-sm transition-all h-11"
+            >
+              <Trash2 className="w-4 h-4 mr-2" />
+              Delete
+            </Button>
+          </motion.div>
+          <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
             <Link href={`/funnels?project=${project.id}`}>
               <Button className="rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold shadow-sm transition-all h-11">
                 <FileText className="w-4 h-4 mr-2" />
@@ -333,6 +476,29 @@ export default function ProjectDetailPage() {
             </Link>
           </motion.div>
         </div>
+      </motion.div>
+
+      {/* Project Stats */}
+      <motion.div variants={itemVariants} className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        {[
+          { label: "Landing Pages", value: projectStats.pages, icon: FileText, color: "pink" },
+          { label: "Ad Creatives", value: projectStats.creatives, icon: Sparkles, color: "violet" },
+          { label: "Leads", value: projectStats.leads, icon: Users, color: "emerald" },
+          { label: "Campaigns", value: projectStats.campaigns, icon: Megaphone, color: "orange" },
+        ].map((stat) => (
+          <div
+            key={stat.label}
+            className="bg-white dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl p-5 border border-slate-100 dark:border-slate-800/80 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)]"
+          >
+            <div className="flex items-center gap-3 mb-3">
+              <div className={`w-9 h-9 rounded-xl bg-${stat.color}-100 dark:bg-${stat.color}-500/15 flex items-center justify-center`}>
+                <stat.icon className={`w-4 h-4 text-${stat.color}-500`} />
+              </div>
+              <span className="text-xs font-bold uppercase tracking-widest text-slate-400">{stat.label}</span>
+            </div>
+            <p className="text-3xl font-bold text-slate-800 dark:text-slate-100">{stat.value}</p>
+          </div>
+        ))}
       </motion.div>
 
       {/* Quick Action Bento */}
@@ -375,15 +541,25 @@ export default function ProjectDetailPage() {
                 <p className="text-slate-500 dark:text-slate-400 text-sm font-medium">AI-extracted core insights</p>
               </div>
             </div>
-            <Link href="/chat">
+            <div className="flex items-center gap-2">
               <Button
                 variant="ghost"
                 size="sm"
-                className="text-slate-500 dark:text-slate-400 hover:text-violet-600 dark:hover:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-500/10 rounded-lg text-xs h-8"
+                onClick={startEditBrand}
+                className="text-slate-500 dark:text-slate-400 hover:text-pink-600 dark:hover:text-pink-400 hover:bg-pink-50 dark:hover:bg-pink-500/10 rounded-lg text-xs h-8"
               >
-                <MessageSquare className="w-3.5 h-3.5 mr-1.5" /> Chat with AI
+                <Pencil className="w-3.5 h-3.5 mr-1.5" /> Edit Brand
               </Button>
-            </Link>
+              <Link href={`/chat?project=${project.id}`}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-slate-500 dark:text-slate-400 hover:text-violet-600 dark:hover:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-500/10 rounded-lg text-xs h-8"
+                >
+                  <MessageSquare className="w-3.5 h-3.5 mr-1.5" /> Chat with AI
+                </Button>
+              </Link>
+            </div>
           </div>
 
           <div className="p-8 grid md:grid-cols-2 gap-10">
@@ -478,52 +654,162 @@ export default function ProjectDetailPage() {
       )}
 
       {/* Brand Assets */}
-      {project.uploaded_images && project.uploaded_images.length > 0 && (
-        <motion.div
-          variants={itemVariants}
-          className="bg-white dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-100 dark:border-slate-800/80 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] p-8"
-        >
-          <div className="mb-6 flex items-end justify-between">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-slate-100 dark:bg-slate-800 rounded-xl">
-                <ImageIcon className="w-5 h-5 text-slate-600 dark:text-slate-300" />
+      <motion.div
+        variants={itemVariants}
+        className="bg-white dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-100 dark:border-slate-800/80 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] p-8"
+      >
+        <div className="mb-6 flex items-end justify-between">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-slate-100 dark:bg-slate-800 rounded-xl">
+              <ImageIcon className="w-5 h-5 text-slate-600 dark:text-slate-300" />
+            </div>
+            <div>
+              <h2 className="text-xl font-semibold text-slate-800 dark:text-slate-100 font-[family-name:var(--font-playfair)] italic">Brand Assets</h2>
+              <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                {project.uploaded_images?.length || 0} image{(project.uploaded_images?.length || 0) !== 1 ? "s" : ""} uploaded
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+          {project.uploaded_images?.map((url, i) => (
+            <motion.div
+              key={i}
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: i * 0.04 }}
+              className="group relative aspect-square rounded-2xl overflow-hidden border border-slate-200/70 dark:border-slate-700/60 bg-slate-50 dark:bg-slate-900/50 hover:shadow-lg transition-shadow cursor-pointer"
+              onClick={() => setLightboxIndex(i)}
+            >
+              <Image src={url} alt={`Asset ${i + 1}`} fill className="object-cover group-hover:scale-105 transition-transform duration-500" />
+              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
+                <div className="w-10 h-10 rounded-full bg-white/90 dark:bg-slate-900/90 flex items-center justify-center opacity-0 group-hover:opacity-100 scale-75 group-hover:scale-100 transition-all shadow-sm">
+                  <ZoomIn className="w-4 h-4 text-slate-700 dark:text-slate-200" />
+                </div>
+              </div>
+              <button
+                onClick={(e) => { e.stopPropagation(); deleteImage(i); }}
+                className="absolute top-2 right-2 w-7 h-7 rounded-full bg-red-500/90 hover:bg-red-600 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all shadow-sm z-10"
+                title="Remove image"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </motion.div>
+          ))}
+
+          {/* Add more - wired to dropzone */}
+          <div
+            {...getRootProps()}
+            className={`relative aspect-square rounded-2xl border-2 border-dashed ${
+              isDragActive
+                ? "border-pink-400 bg-pink-50/80 dark:border-pink-500/50 dark:bg-pink-500/[0.06]"
+                : "border-slate-200 dark:border-slate-700 hover:border-pink-200 dark:hover:border-pink-500/30 hover:bg-pink-50/50 dark:hover:bg-pink-500/[0.03]"
+            } flex flex-col items-center justify-center text-slate-400 hover:text-pink-500 transition-colors cursor-pointer group`}
+          >
+            <input {...getInputProps()} />
+            {uploading ? (
+              <>
+                <Loader2 className="w-6 h-6 animate-spin mb-2 text-pink-500" />
+                <span className="text-xs font-semibold text-pink-500">Uploading...</span>
+              </>
+            ) : (
+              <>
+                <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 group-hover:bg-pink-100 dark:group-hover:bg-pink-500/15 flex items-center justify-center mb-2 transition-colors">
+                  <Upload className="w-4 h-4" />
+                </div>
+                <span className="text-xs font-semibold">{isDragActive ? "Drop here" : "Add more"}</span>
+              </>
+            )}
+          </div>
+        </div>
+      </motion.div>
+
+      {/* Brand Edit Dialog */}
+      <Dialog open={editingBrand} onOpenChange={setEditingBrand}>
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="font-[family-name:var(--font-playfair)] italic">Edit Brand Data</DialogTitle>
+          </DialogHeader>
+          {editBrand && (
+            <div className="space-y-4 mt-2">
+              <div>
+                <Label>Business Name</Label>
+                <Input
+                  value={editBrand.business_name || ""}
+                  onChange={(e) => setEditBrand({ ...editBrand, business_name: e.target.value })}
+                />
               </div>
               <div>
-                <h2 className="text-xl font-semibold text-slate-800 dark:text-slate-100 font-[family-name:var(--font-playfair)] italic">Brand Assets</h2>
-                <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-                  {project.uploaded_images.length} image{project.uploaded_images.length !== 1 ? "s" : ""} uploaded
-                </p>
+                <Label>Industry</Label>
+                <Input
+                  value={editBrand.industry || ""}
+                  onChange={(e) => setEditBrand({ ...editBrand, industry: e.target.value })}
+                />
               </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
-            {project.uploaded_images.map((url, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: i * 0.04 }}
-                className="group relative aspect-square rounded-2xl overflow-hidden border border-slate-200/70 dark:border-slate-700/60 bg-slate-50 dark:bg-slate-900/50 hover:shadow-lg transition-shadow cursor-pointer"
-                onClick={() => setLightboxIndex(i)}
-              >
-                <Image src={url} alt={`Asset ${i + 1}`} fill className="object-cover group-hover:scale-105 transition-transform duration-500" />
-                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
-                  <div className="w-10 h-10 rounded-full bg-white/90 dark:bg-slate-900/90 flex items-center justify-center opacity-0 group-hover:opacity-100 scale-75 group-hover:scale-100 transition-all shadow-sm">
-                    <ZoomIn className="w-4 h-4 text-slate-700 dark:text-slate-200" />
+              <div>
+                <Label>Product Description</Label>
+                <Textarea
+                  value={editBrand.product_description || ""}
+                  onChange={(e) => setEditBrand({ ...editBrand, product_description: e.target.value })}
+                  rows={3}
+                />
+              </div>
+              <div>
+                <Label>Target Audience</Label>
+                <Input
+                  value={editBrand.target_audience || ""}
+                  onChange={(e) => setEditBrand({ ...editBrand, target_audience: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label>Tone</Label>
+                <Input
+                  value={editBrand.tone || ""}
+                  onChange={(e) => setEditBrand({ ...editBrand, tone: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label>Mood / Style</Label>
+                <Input
+                  value={editBrand.mood || ""}
+                  onChange={(e) => setEditBrand({ ...editBrand, mood: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label>USPs (one per line)</Label>
+                <Textarea
+                  value={(editBrand.usps || []).join("\n")}
+                  onChange={(e) => setEditBrand({ ...editBrand, usps: e.target.value.split("\n").filter(Boolean) })}
+                  rows={4}
+                />
+              </div>
+              <div>
+                <Label>Colors (comma-separated hex codes)</Label>
+                <Input
+                  value={(editBrand.colors || []).join(", ")}
+                  onChange={(e) => setEditBrand({ ...editBrand, colors: e.target.value.split(",").map((c) => c.trim()).filter(Boolean) })}
+                />
+                {editBrand.colors && editBrand.colors.length > 0 && (
+                  <div className="flex gap-2 mt-2">
+                    {editBrand.colors.map((color, i) => (
+                      <div
+                        key={i}
+                        className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700"
+                        style={{ backgroundColor: color }}
+                        title={color}
+                      />
+                    ))}
                   </div>
-                </div>
-              </motion.div>
-            ))}
-            <div className="relative aspect-square rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 flex flex-col items-center justify-center text-slate-400 hover:text-pink-500 hover:border-pink-200 dark:hover:border-pink-500/30 hover:bg-pink-50/50 dark:hover:bg-pink-500/[0.03] transition-colors cursor-pointer group">
-              <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 group-hover:bg-pink-100 dark:group-hover:bg-pink-500/15 flex items-center justify-center mb-2 transition-colors">
-                <Sparkles className="w-4 h-4" />
+                )}
               </div>
-              <span className="text-xs font-semibold">Add more</span>
+              <Button onClick={saveBrandEdit} className="w-full rounded-xl bg-gradient-to-r from-pink-500 to-pink-600 text-white h-11 font-semibold">
+                Save Changes
+              </Button>
             </div>
-          </div>
-        </motion.div>
-      )}
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Image Lightbox */}
       <AnimatePresence>

@@ -9,7 +9,14 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Save, Sparkles, BotMessageSquare, Moon, Sun, Monitor } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Loader2, Save, Sparkles, BotMessageSquare, Moon, Sun, Monitor, Key, Bell, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import type { Profile } from "@/types";
 import { useModelPreference, GEMINI_MODELS } from "@/lib/hooks/useModelPreference";
@@ -20,6 +27,23 @@ export default function SettingsPage() {
   const [fullName, setFullName] = useState("");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  // Password change
+  const [showPasswordDialog, setShowPasswordDialog] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [changingPassword, setChangingPassword] = useState(false);
+
+  // Delete account
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
+  // Notification preferences
+  const [notifNewLead, setNotifNewLead] = useState(true);
+  const [notifCampaignUpdates, setNotifCampaignUpdates] = useState(true);
+  const [notifWeeklyReport, setNotifWeeklyReport] = useState(false);
+
   const supabase = createClient();
   const { model, setModel } = useModelPreference();
   const { theme, setTheme } = useTheme();
@@ -67,6 +91,59 @@ export default function SettingsPage() {
     setSaving(false);
   }
 
+  async function changePassword() {
+    if (newPassword.length < 6) {
+      toast.error("Password must be at least 6 characters");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error("Passwords do not match");
+      return;
+    }
+
+    setChangingPassword(true);
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+
+    if (error) {
+      toast.error(error.message);
+    } else {
+      toast.success("Password changed!");
+      setShowPasswordDialog(false);
+      setNewPassword("");
+      setConfirmPassword("");
+    }
+    setChangingPassword(false);
+  }
+
+  async function deleteAccount() {
+    if (deleteConfirmText !== "DELETE") {
+      toast.error('Type "DELETE" to confirm');
+      return;
+    }
+
+    setDeleting(true);
+    try {
+      // Delete all user data
+      if (profile) {
+        await Promise.all([
+          supabase.from("leads").delete().eq("project_id", profile.id),
+          supabase.from("ad_creatives").delete().eq("project_id", profile.id),
+          supabase.from("landing_pages").delete().eq("project_id", profile.id),
+          supabase.from("campaigns").delete().eq("project_id", profile.id),
+          supabase.from("projects").delete().eq("user_id", profile.id),
+          supabase.from("profiles").delete().eq("id", profile.id),
+        ]);
+      }
+
+      await supabase.auth.signOut();
+      toast.success("Account deleted. Goodbye!");
+      window.location.href = "/";
+    } catch {
+      toast.error("Failed to delete account");
+    }
+    setDeleting(false);
+  }
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -101,18 +178,24 @@ export default function SettingsPage() {
               placeholder="Your name"
             />
           </div>
-          <Button
-            onClick={saveProfile}
-            disabled={saving}
-            className="bg-indigo-600 hover:bg-indigo-700"
-          >
-            {saving ? (
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-            ) : (
-              <Save className="w-4 h-4 mr-2" />
-            )}
-            Save Changes
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              onClick={saveProfile}
+              disabled={saving}
+              className="bg-indigo-600 hover:bg-indigo-700"
+            >
+              {saving ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Save className="w-4 h-4 mr-2" />
+              )}
+              Save Changes
+            </Button>
+            <Button variant="outline" onClick={() => setShowPasswordDialog(true)}>
+              <Key className="w-4 h-4 mr-2" />
+              Change Password
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
@@ -156,6 +239,57 @@ export default function SettingsPage() {
             <p className="text-xs text-muted-foreground mt-1">
               {profile?.plan === "pro" ? "100" : "10"} credits per month &middot; Resets monthly
             </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Notification Preferences */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Bell className="w-5 h-5 text-indigo-500" />
+            Notifications
+          </CardTitle>
+          <CardDescription>Choose what notifications you receive</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-medium text-sm">New Lead Alerts</p>
+              <p className="text-xs text-muted-foreground">Get notified when a new lead is captured</p>
+            </div>
+            <button
+              onClick={() => setNotifNewLead(!notifNewLead)}
+              className={`w-11 h-6 rounded-full transition-colors relative ${notifNewLead ? "bg-indigo-500" : "bg-slate-200 dark:bg-slate-700"}`}
+            >
+              <div className={`w-5 h-5 rounded-full bg-white shadow-sm absolute top-0.5 transition-all ${notifNewLead ? "left-5.5" : "left-0.5"}`} />
+            </button>
+          </div>
+          <Separator />
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-medium text-sm">Campaign Updates</p>
+              <p className="text-xs text-muted-foreground">Status changes on your campaigns</p>
+            </div>
+            <button
+              onClick={() => setNotifCampaignUpdates(!notifCampaignUpdates)}
+              className={`w-11 h-6 rounded-full transition-colors relative ${notifCampaignUpdates ? "bg-indigo-500" : "bg-slate-200 dark:bg-slate-700"}`}
+            >
+              <div className={`w-5 h-5 rounded-full bg-white shadow-sm absolute top-0.5 transition-all ${notifCampaignUpdates ? "left-5.5" : "left-0.5"}`} />
+            </button>
+          </div>
+          <Separator />
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-medium text-sm">Weekly Report</p>
+              <p className="text-xs text-muted-foreground">Summary of your weekly performance</p>
+            </div>
+            <button
+              onClick={() => setNotifWeeklyReport(!notifWeeklyReport)}
+              className={`w-11 h-6 rounded-full transition-colors relative ${notifWeeklyReport ? "bg-indigo-500" : "bg-slate-200 dark:bg-slate-700"}`}
+            >
+              <div className={`w-5 h-5 rounded-full bg-white shadow-sm absolute top-0.5 transition-all ${notifWeeklyReport ? "left-5.5" : "left-0.5"}`} />
+            </button>
           </div>
         </CardContent>
       </Card>
@@ -252,13 +386,85 @@ export default function SettingsPage() {
         </CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground mb-4">
-            Permanently delete your account and all associated data.
+            Permanently delete your account and all associated data. This action cannot be undone.
           </p>
-          <Button variant="destructive" size="sm">
+          <Button variant="destructive" size="sm" onClick={() => setShowDeleteDialog(true)}>
+            <Trash2 className="w-4 h-4 mr-2" />
             Delete Account
           </Button>
         </CardContent>
       </Card>
+
+      {/* Password Change Dialog */}
+      <Dialog open={showPasswordDialog} onOpenChange={setShowPasswordDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change Password</DialogTitle>
+            <DialogDescription>Enter your new password below</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>New Password</Label>
+              <Input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="At least 6 characters"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Confirm Password</Label>
+              <Input
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter your password"
+              />
+            </div>
+            <div className="flex gap-2 justify-end">
+              <Button variant="outline" onClick={() => setShowPasswordDialog(false)}>Cancel</Button>
+              <Button onClick={changePassword} disabled={changingPassword} className="bg-indigo-600 hover:bg-indigo-700">
+                {changingPassword ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                Change Password
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Account Dialog */}
+      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="text-destructive">Delete Account</DialogTitle>
+            <DialogDescription>
+              This will permanently delete your account and all your data including projects, creatives, landing pages, campaigns, and leads. This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Type &quot;DELETE&quot; to confirm</Label>
+              <Input
+                value={deleteConfirmText}
+                onChange={(e) => setDeleteConfirmText(e.target.value)}
+                placeholder="DELETE"
+                className="border-destructive/50"
+              />
+            </div>
+            <div className="flex gap-2 justify-end">
+              <Button variant="outline" onClick={() => setShowDeleteDialog(false)}>Cancel</Button>
+              <Button
+                variant="destructive"
+                onClick={deleteAccount}
+                disabled={deleteConfirmText !== "DELETE" || deleting}
+              >
+                {deleting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Trash2 className="w-4 h-4 mr-2" />}
+                Permanently Delete
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

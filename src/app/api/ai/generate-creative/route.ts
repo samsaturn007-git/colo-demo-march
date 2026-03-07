@@ -6,11 +6,10 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
 export async function POST(request: NextRequest) {
   try {
-    const { brandData, platform, format, objective, model: modelId } = await request.json();
+    const { brandData, platform, format, objective, customPrompt, model: modelId } = await request.json();
 
     const model = genAI.getGenerativeModel({ model: resolveModel(modelId) });
 
-    // Generate ad copy
     const copyPrompt = `You are an expert ad copywriter. Generate ad copy for a ${platform} ad campaign.
 
 Brand Information:
@@ -19,6 +18,7 @@ ${JSON.stringify(brandData, null, 2)}
 Platform: ${platform}
 Format: ${format}
 Campaign Objective: ${objective || "traffic"}
+${customPrompt ? `Additional creative direction: ${customPrompt}` : ""}
 
 Generate 3 ad copy variants. For each variant, return:
 {
@@ -51,32 +51,35 @@ Return ONLY the JSON object, no markdown formatting.`;
       return NextResponse.json({ error: "Failed to parse ad copy" }, { status: 500 });
     }
 
-    // Generate ad image using Gemini (if supported) or create HTML-based creative
-    const imagePrompt = `Generate an HTML ad creative card that looks like a real social media ad.
+    const dimensionMap: Record<string, string> = {
+      square: "400x400px",
+      portrait: "400x500px",
+      landscape: "600x338px",
+      story: "338x600px",
+    };
+
+    const imagePrompt = `Generate an HTML ad creative card that looks like a real social media ad for ${platform}.
 
 Brand: ${brandData.business_name || "Brand"}
 Product: ${brandData.product_description}
 Colors: ${(brandData.colors || []).join(", ")}
 Style: ${brandData.style || "modern"}
 Headline: ${adCopy.variants[0].headline}
+Primary Text: ${adCopy.variants[0].primary_text}
 CTA: ${adCopy.variants[0].cta}
-Format: ${format} (${format === "square" ? "1:1" : format === "portrait" ? "4:5" : format === "landscape" ? "16:9" : "9:16"})
+Format: ${format} (${dimensionMap[format] || "400x400px"})
+${customPrompt ? `Creative direction: ${customPrompt}` : ""}
 
-Create an HTML snippet with inline styles that represents an ad creative:
+Create an HTML snippet with inline styles that represents a complete ad creative:
 - Use a gradient or solid background using the brand colors
 - Include the headline in large, bold text
-- Include a brief tagline
-- Include a CTA button
-- Use clean, modern typography
-- Make it visually striking
+- Include the primary text as body copy
+- Include a styled CTA button with the brand accent color
+- Use clean, modern typography (font-family: system-ui, -apple-system, sans-serif)
+- Make it visually striking and platform-appropriate for ${platform}
+- The entire creative should fit within ${dimensionMap[format] || "400x400px"}
 
-Dimensions guide:
-- square: 400x400px
-- portrait: 400x500px
-- landscape: 600x338px
-- story: 338x600px
-
-Return ONLY the HTML div element with inline styles. No markdown.`;
+Return ONLY the HTML div element with inline styles. No markdown. No code fences.`;
 
     const imageResult = await model.generateContent(imagePrompt);
     let creativeHtml = imageResult.response.text();

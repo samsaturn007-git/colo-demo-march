@@ -11,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Plus,
   FileText,
@@ -18,6 +20,12 @@ import {
   Loader2,
   Trash2,
   Copy,
+  Code,
+  Smartphone,
+  Monitor,
+  Search as SearchIcon,
+  Eye,
+  Save,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import type { Project, LandingPage } from "@/types";
@@ -45,6 +53,22 @@ function FunnelsContent() {
   const [generatedHtml, setGeneratedHtml] = useState("");
   const [showPreview, setShowPreview] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [previewMode, setPreviewMode] = useState<"desktop" | "mobile">("desktop");
+
+  // HTML Editor
+  const [editingPage, setEditingPage] = useState<LandingPage | null>(null);
+  const [editHtml, setEditHtml] = useState("");
+  const [editTab, setEditTab] = useState<"code" | "preview">("preview");
+
+  // SEO Dialog
+  const [seoPage, setSeoPage] = useState<LandingPage | null>(null);
+  const [seoTitle, setSeoTitle] = useState("");
+  const [seoDescription, setSeoDescription] = useState("");
+  const [seoKeywords, setSeoKeywords] = useState("");
+
+  // Preview Dialog
+  const [previewPage, setPreviewPage] = useState<LandingPage | null>(null);
+
   const supabase = createClient();
   const { model } = useModelPreference();
 
@@ -124,6 +148,7 @@ function FunnelsContent() {
         title: pageTitle,
         slug,
         html_content: generatedHtml,
+        meta_data: { title: pageTitle, description: "" },
         status: "draft",
       })
       .select()
@@ -155,6 +180,20 @@ function FunnelsContent() {
     toast.success("Page published!");
   }
 
+  async function unpublishPage(id: string) {
+    const { error } = await supabase
+      .from("landing_pages")
+      .update({ status: "draft" })
+      .eq("id", id);
+
+    if (error) {
+      toast.error(error.message);
+    } else {
+      setPages(pages.map((p) => (p.id === id ? { ...p, status: "draft" } : p)));
+      toast.success("Page unpublished");
+    }
+  }
+
   async function deletePage(id: string) {
     if (!confirm("Delete this landing page?")) return;
 
@@ -165,6 +204,102 @@ function FunnelsContent() {
       setPages(pages.filter((p) => p.id !== id));
       toast.success("Page deleted");
     }
+  }
+
+  function openEditor(page: LandingPage) {
+    setEditingPage(page);
+    setEditHtml(page.html_content);
+    setEditTab("preview");
+  }
+
+  async function saveHtmlEdit() {
+    if (!editingPage) return;
+
+    const { error } = await supabase
+      .from("landing_pages")
+      .update({ html_content: editHtml })
+      .eq("id", editingPage.id);
+
+    if (error) {
+      toast.error(error.message);
+    } else {
+      setPages(pages.map((p) => (p.id === editingPage.id ? { ...p, html_content: editHtml } : p)));
+      setEditingPage(null);
+      toast.success("Page updated!");
+    }
+  }
+
+  function openSeo(page: LandingPage) {
+    setSeoPage(page);
+    setSeoTitle(page.meta_data?.title || page.title);
+    setSeoDescription(page.meta_data?.description || "");
+    setSeoKeywords(page.meta_data?.keywords || "");
+  }
+
+  async function saveSeo() {
+    if (!seoPage) return;
+
+    const metaData = {
+      ...seoPage.meta_data,
+      title: seoTitle,
+      description: seoDescription,
+      keywords: seoKeywords,
+    };
+
+    const { error } = await supabase
+      .from("landing_pages")
+      .update({ meta_data: metaData, title: seoTitle })
+      .eq("id", seoPage.id);
+
+    if (error) {
+      toast.error(error.message);
+    } else {
+      setPages(pages.map((p) => (p.id === seoPage.id ? { ...p, meta_data: metaData, title: seoTitle } : p)));
+      setSeoPage(null);
+      toast.success("SEO settings saved!");
+    }
+  }
+
+  async function duplicatePage(page: LandingPage) {
+    const slug = page.slug + "-copy-" + Date.now().toString(36);
+    const { data, error } = await supabase
+      .from("landing_pages")
+      .insert({
+        project_id: page.project_id,
+        title: `${page.title} (Copy)`,
+        slug,
+        html_content: page.html_content,
+        css_content: page.css_content,
+        meta_data: page.meta_data,
+        status: "draft",
+      })
+      .select()
+      .single();
+
+    if (error) {
+      toast.error(error.message);
+    } else {
+      setPages([data, ...pages]);
+      toast.success("Page duplicated!");
+    }
+  }
+
+  function renderIframe(html: string, mobile = false) {
+    return (
+      <iframe
+        srcDoc={`<!DOCTYPE html>
+<html>
+<head>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;}</style>
+  ${mobile ? '<meta name="viewport" content="width=375">' : ""}
+</head>
+<body>${html}</body>
+</html>`}
+        className={`w-full h-[600px] ${mobile ? "max-w-[375px] mx-auto border-x" : ""}`}
+        title="Landing Page Preview"
+      />
+    );
   }
 
   if (loading) {
@@ -255,44 +390,45 @@ function FunnelsContent() {
         </CardContent>
       </Card>
 
-      {/* Preview */}
+      {/* Preview of generated page */}
       {showPreview && generatedHtml && (
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle>Preview</CardTitle>
-              <div className="flex gap-2">
+              <div className="flex gap-2 items-center">
+                <div className="flex border rounded-lg overflow-hidden">
+                  <button
+                    onClick={() => setPreviewMode("desktop")}
+                    className={`px-3 py-1.5 text-xs font-medium ${previewMode === "desktop" ? "bg-indigo-100 text-indigo-700" : "text-slate-500 hover:bg-slate-50"}`}
+                  >
+                    <Monitor className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => setPreviewMode("mobile")}
+                    className={`px-3 py-1.5 text-xs font-medium ${previewMode === "mobile" ? "bg-indigo-100 text-indigo-700" : "text-slate-500 hover:bg-slate-50"}`}
+                  >
+                    <Smartphone className="w-4 h-4" />
+                  </button>
+                </div>
                 <Button variant="outline" onClick={() => { setShowPreview(false); setGeneratedHtml(""); }}>
                   Discard
                 </Button>
-                <div className="flex items-center gap-2">
-                  <Input
-                    value={pageTitle}
-                    onChange={(e) => setPageTitle(e.target.value)}
-                    placeholder="Page title"
-                    className="w-48"
-                  />
-                  <Button onClick={saveLandingPage} className="bg-indigo-600 hover:bg-indigo-700">
-                    Save Page
-                  </Button>
-                </div>
+                <Input
+                  value={pageTitle}
+                  onChange={(e) => setPageTitle(e.target.value)}
+                  placeholder="Page title"
+                  className="w-48"
+                />
+                <Button onClick={saveLandingPage} className="bg-indigo-600 hover:bg-indigo-700">
+                  Save Page
+                </Button>
               </div>
             </div>
           </CardHeader>
           <CardContent>
             <div className="border rounded-lg overflow-hidden">
-              <iframe
-                srcDoc={`<!DOCTYPE html>
-<html>
-<head>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;}</style>
-</head>
-<body>${generatedHtml}</body>
-</html>`}
-                className="w-full h-[600px]"
-                title="Landing Page Preview"
-              />
+              {renderIframe(generatedHtml, previewMode === "mobile")}
             </div>
           </CardContent>
         </Card>
@@ -322,6 +458,18 @@ function FunnelsContent() {
                     </Badge>
                   </div>
                   <div className="flex items-center gap-2">
+                    <Button variant="ghost" size="sm" onClick={() => setPreviewPage(page)}>
+                      <Eye className="w-3.5 h-3.5 mr-1" /> Preview
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => openEditor(page)}>
+                      <Code className="w-3.5 h-3.5 mr-1" /> Edit
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => openSeo(page)}>
+                      <SearchIcon className="w-3.5 h-3.5 mr-1" /> SEO
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => duplicatePage(page)}>
+                      <Copy className="w-3.5 h-3.5 mr-1" /> Duplicate
+                    </Button>
                     {page.status === "published" && (
                       <>
                         <Button
@@ -341,6 +489,9 @@ function FunnelsContent() {
                             <ExternalLink className="w-4 h-4" />
                           </Button>
                         </Link>
+                        <Button variant="outline" size="sm" onClick={() => unpublishPage(page.id)}>
+                          Unpublish
+                        </Button>
                       </>
                     )}
                     {page.status === "draft" && (
@@ -367,6 +518,107 @@ function FunnelsContent() {
           </CardContent>
         </Card>
       )}
+
+      {/* HTML Editor Dialog */}
+      <Dialog open={!!editingPage} onOpenChange={() => setEditingPage(null)}>
+        <DialogContent className="max-w-5xl max-h-[90vh]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center justify-between">
+              <span>Edit: {editingPage?.title}</span>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => setEditingPage(null)}>Cancel</Button>
+                <Button size="sm" onClick={saveHtmlEdit} className="bg-indigo-600 hover:bg-indigo-700">
+                  <Save className="w-3 h-3 mr-1" /> Save Changes
+                </Button>
+              </div>
+            </DialogTitle>
+          </DialogHeader>
+          <Tabs value={editTab} onValueChange={(v) => setEditTab(v as "code" | "preview")}>
+            <TabsList>
+              <TabsTrigger value="preview"><Eye className="w-3.5 h-3.5 mr-1" /> Preview</TabsTrigger>
+              <TabsTrigger value="code"><Code className="w-3.5 h-3.5 mr-1" /> HTML</TabsTrigger>
+            </TabsList>
+            <TabsContent value="preview" className="mt-2">
+              <div className="border rounded-lg overflow-hidden">
+                {renderIframe(editHtml)}
+              </div>
+            </TabsContent>
+            <TabsContent value="code" className="mt-2">
+              <textarea
+                value={editHtml}
+                onChange={(e) => setEditHtml(e.target.value)}
+                className="w-full h-[500px] font-mono text-sm p-4 border rounded-lg bg-slate-50 dark:bg-slate-900"
+                spellCheck={false}
+              />
+            </TabsContent>
+          </Tabs>
+        </DialogContent>
+      </Dialog>
+
+      {/* SEO Dialog */}
+      <Dialog open={!!seoPage} onOpenChange={() => setSeoPage(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>SEO Settings: {seoPage?.title}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Page Title</Label>
+              <Input value={seoTitle} onChange={(e) => setSeoTitle(e.target.value)} placeholder="Page title for search engines" />
+              <p className="text-xs text-muted-foreground">{seoTitle.length}/60 characters</p>
+            </div>
+            <div className="space-y-2">
+              <Label>Meta Description</Label>
+              <Textarea value={seoDescription} onChange={(e) => setSeoDescription(e.target.value)} placeholder="Description shown in search results" rows={3} />
+              <p className="text-xs text-muted-foreground">{seoDescription.length}/160 characters</p>
+            </div>
+            <div className="space-y-2">
+              <Label>Keywords</Label>
+              <Input value={seoKeywords} onChange={(e) => setSeoKeywords(e.target.value)} placeholder="keyword1, keyword2, keyword3" />
+            </div>
+            <div className="bg-muted rounded-lg p-4">
+              <p className="text-xs text-muted-foreground mb-1">Search Preview</p>
+              <p className="text-blue-600 font-medium text-sm">{seoTitle || "Page Title"}</p>
+              <p className="text-emerald-700 text-xs">{`${window.location.origin}/p/${seoPage?.slug || ""}`}</p>
+              <p className="text-xs text-slate-600 mt-0.5">{seoDescription || "No description set"}</p>
+            </div>
+            <div className="flex gap-2 justify-end">
+              <Button variant="outline" onClick={() => setSeoPage(null)}>Cancel</Button>
+              <Button onClick={saveSeo} className="bg-indigo-600 hover:bg-indigo-700">Save SEO Settings</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Preview Dialog */}
+      <Dialog open={!!previewPage} onOpenChange={() => setPreviewPage(null)}>
+        <DialogContent className="max-w-5xl max-h-[90vh]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center justify-between">
+              <span>Preview: {previewPage?.title}</span>
+              <div className="flex border rounded-lg overflow-hidden">
+                <button
+                  onClick={() => setPreviewMode("desktop")}
+                  className={`px-3 py-1.5 text-xs font-medium ${previewMode === "desktop" ? "bg-indigo-100 text-indigo-700" : "text-slate-500 hover:bg-slate-50"}`}
+                >
+                  <Monitor className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => setPreviewMode("mobile")}
+                  className={`px-3 py-1.5 text-xs font-medium ${previewMode === "mobile" ? "bg-indigo-100 text-indigo-700" : "text-slate-500 hover:bg-slate-50"}`}
+                >
+                  <Smartphone className="w-4 h-4" />
+                </button>
+              </div>
+            </DialogTitle>
+          </DialogHeader>
+          {previewPage && (
+            <div className="border rounded-lg overflow-hidden">
+              {renderIframe(previewPage.html_content, previewMode === "mobile")}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
