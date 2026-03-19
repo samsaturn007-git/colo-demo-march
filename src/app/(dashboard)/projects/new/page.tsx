@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -220,12 +219,6 @@ export default function NewProjectPage() {
 
       {/* Hero */}
       <motion.div variants={itemVariants} className="mb-10 text-center relative z-10 flex flex-col items-center">
-        <div className="absolute top-0 right-10 md:right-32 w-24 h-24 hidden md:block opacity-80 hover:scale-110 hover:opacity-100 transition-all duration-700 blur-[1px] hover:blur-none">
-          <Image src="/assets/glass_heart.png" alt="Creative Heart" fill className="object-contain drop-shadow-2xl" />
-        </div>
-        <div className="absolute top-10 left-10 md:left-32 w-16 h-16 hidden md:block opacity-60 hover:scale-110 hover:opacity-100 transition-all duration-700 blur-[2px] hover:blur-none -rotate-12">
-          <Image src="/assets/glass_heart.png" alt="Creative Heart" fill className="object-contain drop-shadow-2xl" />
-        </div>
         <h1 className="text-4xl md:text-5xl font-semibold text-slate-900 dark:text-slate-50 font-[family-name:var(--font-playfair)] tracking-tight mb-2">
           Create a <span className="italic">Project</span>
         </h1>

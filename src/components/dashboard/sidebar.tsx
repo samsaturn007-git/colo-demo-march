@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { User as SupabaseUser } from "@supabase/supabase-js";
 import {
   BarChart3,
   ChevronLeft,
@@ -24,7 +25,6 @@ import {
   Sparkles,
   Users,
   X,
-  Zap,
   type LucideIcon,
 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -121,6 +121,26 @@ function formatCount(value: number) {
   return numberFormatter.format(value);
 }
 
+function asAvatarUrl(value: unknown) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function resolveAuthAvatarUrl(user: SupabaseUser) {
+  const metadata = (user.user_metadata || {}) as Record<string, unknown>;
+  const metadataAvatar = asAvatarUrl(metadata.avatar_url) || asAvatarUrl(metadata.picture);
+  if (metadataAvatar) return metadataAvatar;
+
+  for (const identity of user.identities || []) {
+    const identityData = (identity.identity_data || {}) as Record<string, unknown>;
+    const identityAvatar = asAvatarUrl(identityData.avatar_url) || asAvatarUrl(identityData.picture);
+    if (identityAvatar) return identityAvatar;
+  }
+
+  return null;
+}
+
 export function Sidebar() {
   const pathname = usePathname();
   const supabase = useMemo(() => createClient(), []);
@@ -134,10 +154,8 @@ export function Sidebar() {
 
   const [userName, setUserName] = useState("User");
   const [userEmail, setUserEmail] = useState("");
-  const [userPlan, setUserPlan] = useState<"free" | "pro">("free");
-  const [credits, setCredits] = useState(0);
+  const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [counts, setCounts] = useState<FeatureCounts>(defaultCounts);
-  const [recentProject, setRecentProject] = useState<{ id: string; name: string } | null>(null);
 
   const loadSidebarData = useCallback(
     async () => {
@@ -148,6 +166,7 @@ export function Sidebar() {
         if (!user) return;
 
         setUserEmail(user.email || "");
+        setUserAvatarUrl(resolveAuthAvatarUrl(user));
 
         const [
           profileRes,
@@ -156,11 +175,10 @@ export function Sidebar() {
           funnelsCountRes,
           campaignsCountRes,
           leadsCountRes,
-          latestProjectRes,
         ] = await Promise.all([
           supabase
             .from("profiles")
-            .select("full_name, plan, credits_remaining")
+            .select("full_name")
             .eq("id", user.id)
             .single(),
           supabase.from("projects").select("id", { count: "exact", head: true }),
@@ -168,18 +186,10 @@ export function Sidebar() {
           supabase.from("landing_pages").select("id", { count: "exact", head: true }),
           supabase.from("campaigns").select("id", { count: "exact", head: true }),
           supabase.from("leads").select("id", { count: "exact", head: true }),
-          supabase
-            .from("projects")
-            .select("id, name")
-            .order("created_at", { ascending: false })
-            .limit(1)
-            .maybeSingle(),
         ]);
 
         if (profileRes.data) {
           setUserName(profileRes.data.full_name || user.email?.split("@")[0] || "User");
-          setUserPlan(profileRes.data.plan || "free");
-          setCredits(profileRes.data.credits_remaining || 0);
         } else {
           setUserName(user.email?.split("@")[0] || "User");
         }
@@ -191,10 +201,6 @@ export function Sidebar() {
           campaigns: campaignsCountRes.count || 0,
           leads: leadsCountRes.count || 0,
         });
-
-        setRecentProject(
-          latestProjectRes.data ? { id: latestProjectRes.data.id, name: latestProjectRes.data.name } : null
-        );
       } catch (error) {
         console.error("Sidebar data load failed", error);
       }
@@ -248,23 +254,12 @@ export function Sidebar() {
   }, []);
 
   const quickActions = useMemo<QuickAction[]>(() => {
-    const actions: QuickAction[] = [
+    return [
       { href: "/projects/new", label: "New Project", icon: Plus, variant: "primary" },
       { href: "/creatives", label: "Generate Creative", icon: Sparkles },
       { href: "/chat", label: "Ask AI Agent", icon: MessageSquare },
     ];
-
-    if (recentProject) {
-      actions.push({
-        href: `/projects/${recentProject.id}`,
-        label: `Continue ${recentProject.name}`,
-        icon: FolderKanban,
-        variant: "secondary",
-      });
-    }
-
-    return actions;
-  }, [recentProject]);
+  }, []);
 
   const filteredSections = useMemo(() => {
     const search = query.trim().toLowerCase();
@@ -288,9 +283,6 @@ export function Sidebar() {
       : [];
   }, [query]);
 
-  const maxCredits = userPlan === "pro" ? 1000 : 100;
-  const creditProgress = Math.min((credits / maxCredits) * 100, 100);
-
   const onNavigate = useCallback(() => {
     setMobileOpen(false);
   }, []);
@@ -298,7 +290,7 @@ export function Sidebar() {
   async function handleLogout() {
     await supabase.auth.signOut();
     toast.success("Logged out");
-    window.location.href = process.env.NEXT_PUBLIC_LANDING_URL || "http://localhost:5173";
+    window.location.href = process.env.NEXT_PUBLIC_LANDING_URL || "http://127.0.0.1:4173";
   }
 
   const renderPanel = (mobile: boolean) => {
@@ -330,7 +322,6 @@ export function Sidebar() {
               {!isCollapsed && (
                 <div className="leading-tight">
                   <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Equator</p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Growth Workspace</p>
                 </div>
               )}
             </Link>
@@ -419,40 +410,6 @@ export function Sidebar() {
             )}
           </nav>
 
-          <div className={cn("pt-2", isCollapsed ? "px-2 pb-2" : "px-3 pb-3")}>
-            {isCollapsed ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <div className="flex h-10 items-center justify-center gap-1 rounded-xl border border-pink-100/80 bg-white/80 text-slate-700 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200">
-                    <Zap className="h-3.5 w-3.5 text-pink-500" />
-                    <span className="text-[11px] font-semibold">{formatCount(credits)}</span>
-                  </div>
-                </TooltipTrigger>
-                <TooltipContent side="right" sideOffset={8}>
-                  {credits} credits remaining
-                </TooltipContent>
-              </Tooltip>
-            ) : (
-              <div className="rounded-2xl border border-pink-100/80 bg-white/85 p-3 dark:border-slate-700 dark:bg-slate-900/75">
-                <div className="mb-2 flex items-center justify-between">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-                    Credits
-                  </p>
-                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-100">{credits}</span>
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-pink-500 via-rose-500 to-orange-400 transition-all duration-500"
-                    style={{ width: `${creditProgress}%` }}
-                  />
-                </div>
-                <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
-                  Plan: <span className="font-semibold uppercase">{userPlan}</span> • /{maxCredits}
-                </p>
-              </div>
-            )}
-          </div>
-
           <div className={cn("border-t border-pink-100/70 dark:border-slate-800", isCollapsed ? "p-2" : "p-3")}>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -464,9 +421,19 @@ export function Sidebar() {
                       : "flex items-center gap-3 px-2 py-2 hover:bg-white/70 dark:hover:bg-slate-900/70"
                   )}
                 >
-                  <div className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-pink-500 to-rose-500 text-sm font-bold text-white shadow-md shadow-pink-500/20">
-                    {userName.charAt(0).toUpperCase()}
-                  </div>
+                  {userAvatarUrl ? (
+                    <img
+                      src={userAvatarUrl}
+                      alt={`${userName} profile`}
+                      className="h-9 w-9 rounded-full object-cover ring-1 ring-pink-200/70 dark:ring-slate-700"
+                      referrerPolicy="no-referrer"
+                      onError={() => setUserAvatarUrl(null)}
+                    />
+                  ) : (
+                    <div className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-pink-500 to-rose-500 text-sm font-bold text-white shadow-md shadow-pink-500/20">
+                      {userName.charAt(0).toUpperCase()}
+                    </div>
+                  )}
                   {!isCollapsed && (
                     <div className="min-w-0 text-left">
                       <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{userName}</p>
@@ -530,19 +497,21 @@ export function Sidebar() {
         </div>
       </div>
 
-      <aside
-        className={cn(
-          "relative hidden h-screen shrink-0 border-r border-pink-100/70 md:flex dark:border-slate-800",
-          collapsed ? "w-[94px]" : "w-[284px]"
-        )}
-      >
-        {renderPanel(false)}
-        {!collapsed && (
-          <div className="pointer-events-none absolute right-3 bottom-4 hidden items-center gap-1 rounded-full border border-pink-100 bg-white/80 px-2 py-1 text-[10px] font-medium text-slate-500 md:flex dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-300">
-            <Command className="h-3 w-3" /> <span>⌘/Ctrl+B</span>
-          </div>
-        )}
-      </aside>
+      <div className={cn("hidden shrink-0 md:block", collapsed ? "w-[94px]" : "w-[284px]")}>
+        <aside
+          className={cn(
+            "fixed inset-y-0 left-0 z-40 hidden h-screen border-r border-pink-100/70 md:flex dark:border-slate-800",
+            collapsed ? "w-[94px]" : "w-[284px]"
+          )}
+        >
+          {renderPanel(false)}
+          {!collapsed && (
+            <div className="pointer-events-none absolute right-3 bottom-4 hidden items-center gap-1 rounded-full border border-pink-100 bg-white/80 px-2 py-1 text-[10px] font-medium text-slate-500 md:flex dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-300">
+              <Command className="h-3 w-3" /> <span>⌘/Ctrl+B</span>
+            </div>
+          )}
+        </aside>
+      </div>
     </>
   );
 }

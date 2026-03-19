@@ -5,15 +5,13 @@ import { useState } from "react";
 export const GEMINI_MODELS = [
   { value: "gemini-2.5-flash", label: "Gemini 2.5 Flash", description: "Latest stable — fast and capable" },
   { value: "gemini-2.5-flash-exp", label: "Gemini 2.5 Flash (Exp)", description: "Experimental, cutting-edge features" },
-  { value: "gemini-2.0-pro-exp", label: "Gemini 2.0 Pro (Exp)", description: "Most capable, experimental" },
-  { value: "gemini-1.5-pro", label: "Gemini 1.5 Pro", description: "Advanced, stable" },
-  { value: "gemini-1.5-flash", label: "Gemini 1.5 Flash", description: "Fast and lightweight" },
+  { value: "gemini-3.1-flash-lite", label: "Gemini 3.1 Flash Lite", description: "Fast and lightweight" },
 ] as const;
 
 export type GeminiModelValue = (typeof GEMINI_MODELS)[number]["value"];
 
 const STORAGE_KEY = "equator_gemini_model";
-const DEFAULT_MODEL: GeminiModelValue = "gemini-2.5-flash";
+const DEFAULT_MODEL: GeminiModelValue = "gemini-3.1-flash-lite";
 
 export function useModelPreference() {
   const [model, setModelState] = useState<GeminiModelValue>(() => {

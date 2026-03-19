@@ -17,7 +17,6 @@ import {
   SlidersHorizontal,
   Calendar,
   ChevronRight,
-  Palette,
   X,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
@@ -26,6 +25,23 @@ import type { Project } from "@/types";
 
 type ViewMode = "grid" | "list";
 type SortMode = "newest" | "oldest" | "name";
+type LogoStyle = "wordmark" | "monogram" | "seal" | "script";
+
+interface BrandKitSelection {
+  colorIndex: number;
+  logoStyle: LogoStyle;
+}
+
+const BRAND_KIT_STORAGE_KEY = "equator.projects.brand-kit.v1";
+
+const LOGO_STYLE_OPTIONS: Array<{ value: LogoStyle; label: string }> = [
+  { value: "wordmark", label: "Wordmark" },
+  { value: "monogram", label: "Monogram" },
+  { value: "seal", label: "Seal" },
+  { value: "script", label: "Script" },
+];
+
+const FALLBACK_PALETTE = ["#DB4F8A", "#FCE7EF", "#F8BBD0", "#1F2937"];
 
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
@@ -39,6 +55,41 @@ const itemVariants: Variants = {
   hidden: { opacity: 0, y: 16 },
   show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 300, damping: 24 } },
 };
+
+function normalizeHex(color: string) {
+  const trimmed = color.trim();
+  return /^#[0-9a-fA-F]{6}$/.test(trimmed) ? trimmed : "#DB4F8A";
+}
+
+function hexToRgba(hex: string, alpha: number) {
+  const safe = normalizeHex(hex);
+  const r = Number.parseInt(safe.slice(1, 3), 16);
+  const g = Number.parseInt(safe.slice(3, 5), 16);
+  const b = Number.parseInt(safe.slice(5, 7), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function projectPalette(project: Project) {
+  const colors = project.brand_data?.colors?.filter(Boolean) || [];
+  if (colors.length === 0) return FALLBACK_PALETTE;
+  return colors.map(normalizeHex);
+}
+
+function logoWord(projectName: string) {
+  const [first] = projectName.trim().split(/\s+/);
+  if (!first) return "Brand";
+  return `${first.slice(0, 1).toUpperCase()}${first.slice(1).toLowerCase()}`;
+}
+
+function logoMonogram(projectName: string) {
+  const parts = projectName
+    .split(/\s+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return "BR";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
 
 // ─── Skeleton ────────────────────────────────────────────────
 function SkeletonPulse({ className }: { className?: string }) {
@@ -69,6 +120,56 @@ function ProjectsSkeleton() {
   );
 }
 
+function BrandKitLogo({
+  projectName,
+  color,
+  style,
+}: {
+  projectName: string;
+  color: string;
+  style: LogoStyle;
+}) {
+  const mono = logoMonogram(projectName);
+  const word = logoWord(projectName);
+  const accent = normalizeHex(color);
+
+  if (style === "monogram") {
+    return (
+      <div
+        className="h-14 w-14 rounded-2xl border border-white/70 flex items-center justify-center font-black text-lg tracking-wide shadow-md"
+        style={{ backgroundColor: hexToRgba(accent, 0.16), color: accent }}
+      >
+        {mono}
+      </div>
+    );
+  }
+
+  if (style === "seal") {
+    return (
+      <div
+        className="h-14 w-14 rounded-full border-2 border-dashed flex items-center justify-center text-[11px] font-bold tracking-[0.22em] shadow-md"
+        style={{ borderColor: accent, color: accent, backgroundColor: hexToRgba(accent, 0.08) }}
+      >
+        {mono}
+      </div>
+    );
+  }
+
+  if (style === "script") {
+    return (
+      <div className="leading-none text-[28px] italic font-[family-name:var(--font-playfair)]" style={{ color: accent }}>
+        {word}
+      </div>
+    );
+  }
+
+  return (
+    <div className="text-[21px] font-semibold tracking-tight" style={{ color: accent }}>
+      {word}
+    </div>
+  );
+}
+
 export default function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
@@ -76,6 +177,17 @@ export default function ProjectsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortMode, setSortMode] = useState<SortMode>("newest");
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [brandKitSelections, setBrandKitSelections] = useState<Record<string, BrandKitSelection>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const stored = window.localStorage.getItem(BRAND_KIT_STORAGE_KEY);
+      if (!stored) return {};
+      const parsed = JSON.parse(stored) as Record<string, BrandKitSelection>;
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  });
   const supabase = createClient();
 
   useEffect(() => {
@@ -109,6 +221,40 @@ export default function ProjectsPage() {
       toast.success("Project deleted successfully");
     }
     setDeletingId(null);
+  }
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.localStorage.setItem(BRAND_KIT_STORAGE_KEY, JSON.stringify(brandKitSelections));
+  }, [brandKitSelections]);
+
+  function selectionFor(project: Project): BrandKitSelection {
+    const palette = projectPalette(project);
+    const saved = brandKitSelections[project.id];
+    return {
+      colorIndex: Math.min(saved?.colorIndex ?? 0, palette.length - 1),
+      logoStyle: saved?.logoStyle ?? "wordmark",
+    };
+  }
+
+  function selectBrandColor(projectId: string, colorIndex: number) {
+    setBrandKitSelections((current) => ({
+      ...current,
+      [projectId]: {
+        colorIndex,
+        logoStyle: current[projectId]?.logoStyle || "wordmark",
+      },
+    }));
+  }
+
+  function selectLogoStyle(projectId: string, logoStyle: LogoStyle) {
+    setBrandKitSelections((current) => ({
+      ...current,
+      [projectId]: {
+        colorIndex: current[projectId]?.colorIndex ?? 0,
+        logoStyle,
+      },
+    }));
   }
 
   const filteredProjects = useMemo(() => {
@@ -266,6 +412,53 @@ export default function ProjectsPage() {
         </motion.div>
       )}
 
+      {filteredProjects.length > 0 && (
+        <motion.div
+          variants={itemVariants}
+          className="mb-8 rounded-3xl border border-slate-100 dark:border-slate-800/80 bg-gradient-to-br from-white via-pink-50/50 to-rose-50/70 dark:from-slate-900/80 dark:via-slate-900/70 dark:to-slate-900/60 shadow-[0_10px_50px_-28px_rgba(236,72,153,0.35)] p-5 md:p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <p className="text-xs uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400 font-semibold">Brand Kit Playground</p>
+              <h2 className="text-xl md:text-2xl font-semibold text-slate-800 dark:text-slate-100 font-[family-name:var(--font-playfair)] italic">
+                Curate colors and logos in one place
+              </h2>
+            </div>
+            <Badge className="bg-white/80 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700/70 shadow-none rounded-full px-3 py-1">
+              {filteredProjects.length} Active Kits
+            </Badge>
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
+            {filteredProjects.slice(0, 3).map((project) => {
+              const palette = projectPalette(project);
+              const selection = selectionFor(project);
+              const activeColor = palette[selection.colorIndex] || palette[0];
+              return (
+                <Link key={`kit-hero-${project.id}`} href={`/projects/${project.id}`} className="group">
+                  <div className="rounded-2xl border border-white/80 dark:border-slate-700/80 bg-white/85 dark:bg-slate-900/75 backdrop-blur-md p-4 hover:-translate-y-0.5 transition-all duration-300">
+                    <div className="flex items-start justify-between gap-3 mb-3">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 line-clamp-1">{project.name}</p>
+                        <p className="text-[11px] uppercase tracking-wider text-slate-400">{project.brand_data?.industry || "Brand Project"}</p>
+                      </div>
+                      <span className="h-5 w-5 rounded-md border border-white/80 shadow-sm" style={{ backgroundColor: activeColor }} />
+                    </div>
+                    <div
+                      className="rounded-xl border border-slate-100/80 dark:border-slate-700/70 p-3 min-h-[76px] flex items-center justify-center"
+                      style={{
+                        background: `linear-gradient(135deg, ${hexToRgba(activeColor, 0.2)} 0%, ${hexToRgba(activeColor, 0.06)} 100%)`,
+                      }}
+                    >
+                      <BrandKitLogo projectName={project.name} color={activeColor} style={selection.logoStyle} />
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </motion.div>
+      )}
+
       {/* Empty State */}
       {projects.length === 0 ? (
         <motion.div variants={itemVariants} className="flex flex-col items-center justify-center py-32 text-center relative">
@@ -305,96 +498,143 @@ export default function ProjectsPage() {
           animate="show"
         >
           <AnimatePresence mode="popLayout">
-            {filteredProjects.map((project) => (
-              <motion.div
-                key={project.id}
-                variants={itemVariants}
-                layout
-                exit={{ opacity: 0, scale: 0.95 }}
-              >
-                <Link href={`/projects/${project.id}`} className="block h-full">
-                  <div
-                    className={`bg-white dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl p-6 border border-slate-100 dark:border-slate-800/80 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] group hover:-translate-y-1 hover:shadow-[0_12px_40px_-12px_rgba(236,72,153,0.15)] hover:border-pink-200 dark:hover:border-pink-500/30 transition-all duration-300 relative overflow-hidden flex flex-col h-full min-h-[230px] ${deletingId === project.id ? "opacity-50 pointer-events-none" : ""}`}
-                  >
-                    {/* Decorative blob */}
-                    <div className="absolute -right-8 -bottom-8 w-32 h-32 bg-pink-50 dark:bg-pink-500/[0.04] rounded-full -z-10 group-hover:scale-[2] transition-transform duration-700" />
+            {filteredProjects.map((project) => {
+              const palette = projectPalette(project);
+              const selection = selectionFor(project);
+              const activeColor = palette[selection.colorIndex] || palette[0];
+              const secondaryColor = palette[(selection.colorIndex + 1) % palette.length] || activeColor;
 
-                    <div className="flex items-start justify-between mb-4">
-                      <div className="flex-1 min-w-0">
-                        <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 line-clamp-1 group-hover:text-pink-600 dark:group-hover:text-pink-400 transition-colors">
-                          {project.name}
-                        </h3>
-                        <p className="text-xs text-slate-400 font-semibold mt-1.5 uppercase tracking-wider">
-                          {project.brand_data?.industry || "Uncategorized"}
-                        </p>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 -mt-1 -mr-1 w-8 h-8 rounded-lg"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          deleteProject(project.id);
+              return (
+                <motion.div
+                  key={project.id}
+                  variants={itemVariants}
+                  layout
+                  exit={{ opacity: 0, scale: 0.95 }}
+                >
+                  <Link href={`/projects/${project.id}`} className="block h-full">
+                    <div
+                      className={`rounded-3xl border border-slate-100 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/85 backdrop-blur-xl shadow-[0_18px_60px_-34px_rgba(15,23,42,0.35)] group hover:-translate-y-1 hover:border-pink-200 dark:hover:border-pink-500/35 transition-all duration-300 relative overflow-hidden flex flex-col h-full min-h-[360px] ${deletingId === project.id ? "opacity-50 pointer-events-none" : ""}`}
+                    >
+                      <div
+                        className="h-[120px] border-b border-white/60 dark:border-slate-700/40 relative overflow-hidden"
+                        style={{
+                          background: `radial-gradient(circle at 15% 20%, ${hexToRgba(activeColor, 0.42)} 0%, transparent 48%), linear-gradient(135deg, ${hexToRgba(activeColor, 0.2)} 0%, ${hexToRgba(secondaryColor, 0.28)} 100%)`,
                         }}
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
-                    </div>
+                        <div className="absolute inset-0 opacity-40 [background:linear-gradient(to_right,rgba(255,255,255,0.45)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.45)_1px,transparent_1px)] [background-size:20px_20px]" />
+                        <div className="absolute left-4 top-4 right-4 flex items-start justify-between gap-3 z-10">
+                          <div>
+                            <p className="text-[11px] uppercase tracking-[0.18em] text-slate-600/80 dark:text-slate-200/70 font-semibold">
+                              {project.brand_data?.industry || "Brand Project"}
+                            </p>
+                            <h3 className="text-[21px] mt-1 font-semibold text-slate-900 dark:text-slate-50 line-clamp-1 font-[family-name:var(--font-playfair)]">
+                              {project.name}
+                            </h3>
+                          </div>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-500 hover:text-rose-500 hover:bg-white/80 dark:hover:bg-rose-500/10 -mt-1 -mr-1 w-8 h-8 rounded-lg"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              deleteProject(project.id);
+                            }}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
 
-                    <div className="flex-1">
-                      <div className="flex flex-wrap gap-1.5 mb-4">
-                        {project.brand_data?.tone && (
-                          <Badge className="bg-violet-50 dark:bg-violet-500/15 text-violet-600 dark:text-violet-400 border-none shadow-none text-[11px] px-2.5 py-0.5 rounded-lg font-medium">
-                            {project.brand_data.tone}
-                          </Badge>
-                        )}
-                        {project.brand_data?.mood && (
-                          <Badge className="bg-pink-50 dark:bg-pink-500/15 text-pink-600 dark:text-pink-400 border-none shadow-none text-[11px] px-2.5 py-0.5 rounded-lg font-medium">
-                            {project.brand_data.mood}
-                          </Badge>
-                        )}
+                        <div className="absolute left-4 bottom-3 flex items-center gap-2">
+                          {project.brand_data?.tone && (
+                            <Badge className="bg-white/85 dark:bg-slate-800/85 text-slate-700 dark:text-slate-200 border border-white/80 dark:border-slate-700/70 shadow-none text-[10px] px-2 py-0 rounded-md font-medium">
+                              {project.brand_data.tone}
+                            </Badge>
+                          )}
+                          {project.brand_data?.mood && (
+                            <Badge className="bg-white/80 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border border-white/80 dark:border-slate-700/70 shadow-none text-[10px] px-2 py-0 rounded-md font-medium">
+                              {project.brand_data.mood}
+                            </Badge>
+                          )}
+                        </div>
                       </div>
 
-                      {project.brand_data?.colors && project.brand_data.colors.length > 0 && (
-                        <div className="flex items-center gap-2 mb-4">
-                          <Palette className="w-3 h-3 text-slate-400" />
-                          <div className="flex gap-1">
-                            {project.brand_data.colors.slice(0, 5).map((color) => (
-                              <div
-                                key={color}
-                                className="w-5 h-5 rounded-md border border-slate-200/70 dark:border-slate-700/50 shadow-sm group-hover:scale-110 transition-transform"
-                                style={{ backgroundColor: color }}
+                      <div className="p-5 flex-1 flex flex-col">
+                        <div
+                          className="rounded-2xl border border-slate-100 dark:border-slate-700/70 p-4 mb-4 min-h-[96px] flex items-center justify-center"
+                          style={{
+                            background: `linear-gradient(140deg, ${hexToRgba(activeColor, 0.19)} 0%, ${hexToRgba(secondaryColor, 0.12)} 100%)`,
+                          }}
+                        >
+                          <BrandKitLogo projectName={project.name} color={activeColor} style={selection.logoStyle} />
+                        </div>
+
+                        <div className="space-y-3 mb-4">
+                          <div className="flex items-center justify-between">
+                            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Color Kit</p>
+                            <span className="text-[11px] text-slate-500">{activeColor}</span>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {palette.slice(0, 6).map((color, index) => (
+                              <button
+                                key={`${project.id}-${color}-${index}`}
+                                type="button"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  selectBrandColor(project.id, index);
+                                }}
+                                className={`h-6 w-6 rounded-md border transition-all ${selection.colorIndex === index ? "ring-2 ring-offset-2 ring-offset-white dark:ring-offset-slate-900 ring-slate-500 scale-110" : "hover:scale-105"}`}
+                                style={{ backgroundColor: color, borderColor: hexToRgba(color, 0.45) }}
                                 title={color}
                               />
                             ))}
-                            {project.brand_data.colors.length > 5 && (
-                              <span className="text-[10px] text-slate-400 font-medium ml-1 self-center">
-                                +{project.brand_data.colors.length - 5}
-                              </span>
-                            )}
                           </div>
                         </div>
-                      )}
-                    </div>
 
-                    <div className="flex items-center justify-between pt-4 border-t border-slate-100/80 dark:border-slate-800/60 mt-auto">
-                      <div className="flex items-center gap-3">
-                        <span className="text-[11px] font-bold tracking-widest uppercase text-slate-400">
-                          {project.uploaded_images?.length || 0} Assets
-                        </span>
-                        <span className="text-slate-300 dark:text-slate-700">·</span>
-                        <span className="text-[11px] text-slate-400 flex items-center gap-1">
-                          <Calendar className="w-3 h-3" />
-                          {formatDistanceToNow(new Date(project.created_at), { addSuffix: true })}
-                        </span>
+                        <div className="space-y-2 mb-4">
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Logo Style</p>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {LOGO_STYLE_OPTIONS.map((option) => (
+                              <button
+                                key={`${project.id}-${option.value}`}
+                                type="button"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  selectLogoStyle(project.id, option.value);
+                                }}
+                                className={`h-7 rounded-lg text-[11px] font-medium border transition-colors ${
+                                  selection.logoStyle === option.value
+                                    ? "bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-900 dark:border-slate-100"
+                                    : "bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
+                                }`}
+                              >
+                                {option.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between pt-4 border-t border-slate-100/80 dark:border-slate-800/70 mt-auto">
+                          <div className="flex items-center gap-3">
+                            <span className="text-[11px] font-bold tracking-widest uppercase text-slate-400">
+                              {project.uploaded_images?.length || 0} Assets
+                            </span>
+                            <span className="text-slate-300 dark:text-slate-700">·</span>
+                            <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                              <Calendar className="w-3 h-3" />
+                              {formatDistanceToNow(new Date(project.created_at), { addSuffix: true })}
+                            </span>
+                          </div>
+                          <ChevronRight className="w-4 h-4 text-slate-300 dark:text-slate-600 group-hover:text-pink-500 dark:group-hover:text-pink-400 group-hover:translate-x-1 transition-all" />
+                        </div>
                       </div>
-                      <ChevronRight className="w-4 h-4 text-slate-300 dark:text-slate-600 group-hover:text-pink-500 dark:group-hover:text-pink-400 group-hover:translate-x-1 transition-all" />
                     </div>
-                  </div>
-                </Link>
-              </motion.div>
-            ))}
+                  </Link>
+                </motion.div>
+              );
+            })}
           </AnimatePresence>
         </motion.div>
       ) : (
@@ -406,88 +646,138 @@ export default function ProjectsPage() {
           animate="show"
         >
           <AnimatePresence mode="popLayout">
-            {filteredProjects.map((project) => (
-              <motion.div
-                key={project.id}
-                variants={itemVariants}
-                layout
-                exit={{ opacity: 0, x: -20 }}
-              >
-                <Link href={`/projects/${project.id}`} className="block">
-                  <div
-                    className={`bg-white dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl px-6 py-5 border border-slate-100 dark:border-slate-800/80 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] group hover:shadow-[0_8px_30px_-8px_rgba(236,72,153,0.12)] hover:border-pink-200 dark:hover:border-pink-500/30 transition-all duration-300 relative overflow-hidden ${deletingId === project.id ? "opacity-50 pointer-events-none" : ""}`}
-                  >
-                    <div className="flex items-center gap-5">
-                      {/* Icon */}
-                      <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-pink-50 to-pink-100 dark:from-pink-500/10 dark:to-pink-500/5 ring-1 ring-pink-500/20 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform shadow-sm">
-                        <FolderOpen className="w-5 h-5 text-pink-600 dark:text-pink-400" />
-                      </div>
+            {filteredProjects.map((project) => {
+              const palette = projectPalette(project);
+              const selection = selectionFor(project);
+              const activeColor = palette[selection.colorIndex] || palette[0];
+              return (
+                <motion.div
+                  key={project.id}
+                  variants={itemVariants}
+                  layout
+                  exit={{ opacity: 0, x: -20 }}
+                >
+                  <Link href={`/projects/${project.id}`} className="block">
+                    <div
+                      className={`bg-white dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl px-4 sm:px-6 py-5 border border-slate-100 dark:border-slate-800/80 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] group hover:shadow-[0_8px_30px_-8px_rgba(236,72,153,0.12)] hover:border-pink-200 dark:hover:border-pink-500/30 transition-all duration-300 relative overflow-hidden ${deletingId === project.id ? "opacity-50 pointer-events-none" : ""}`}
+                    >
+                      <div className="flex flex-col lg:flex-row lg:items-center gap-4">
+                        <div className="flex items-center gap-4 min-w-0 lg:w-[320px]">
+                          <div
+                            className="w-12 h-12 rounded-xl ring-1 flex items-center justify-center flex-shrink-0 shadow-sm"
+                            style={{
+                              background: `linear-gradient(135deg, ${hexToRgba(activeColor, 0.25)} 0%, ${hexToRgba(activeColor, 0.08)} 100%)`,
+                              borderColor: hexToRgba(activeColor, 0.3),
+                            }}
+                          >
+                            <FolderOpen className="w-5 h-5" style={{ color: activeColor }} />
+                          </div>
 
-                      {/* Info */}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-3 mb-1">
-                          <h3 className="text-base font-bold text-slate-800 dark:text-slate-100 truncate group-hover:text-pink-600 dark:group-hover:text-pink-400 transition-colors">
-                            {project.name}
-                          </h3>
-                          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex-shrink-0">
-                            {project.brand_data?.industry || "Uncategorized"}
-                          </span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 mb-1">
+                              <h3 className="text-base font-bold text-slate-800 dark:text-slate-100 truncate group-hover:text-pink-600 dark:group-hover:text-pink-400 transition-colors">
+                                {project.name}
+                              </h3>
+                              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex-shrink-0">
+                                {project.brand_data?.industry || "Uncategorized"}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {project.brand_data?.tone && (
+                                <Badge className="bg-violet-50 dark:bg-violet-500/15 text-violet-600 dark:text-violet-400 border-none shadow-none text-[10px] px-2 py-0 rounded-md font-medium">
+                                  {project.brand_data.tone}
+                                </Badge>
+                              )}
+                              {project.brand_data?.mood && (
+                                <Badge className="bg-pink-50 dark:bg-pink-500/15 text-pink-600 dark:text-pink-400 border-none shadow-none text-[10px] px-2 py-0 rounded-md font-medium">
+                                  {project.brand_data.mood}
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-3">
-                          {project.brand_data?.tone && (
-                            <Badge className="bg-violet-50 dark:bg-violet-500/15 text-violet-600 dark:text-violet-400 border-none shadow-none text-[10px] px-2 py-0 rounded-md font-medium">
-                              {project.brand_data.tone}
-                            </Badge>
-                          )}
-                          {project.brand_data?.mood && (
-                            <Badge className="bg-pink-50 dark:bg-pink-500/15 text-pink-600 dark:text-pink-400 border-none shadow-none text-[10px] px-2 py-0 rounded-md font-medium">
-                              {project.brand_data.mood}
-                            </Badge>
-                          )}
-                          {project.brand_data?.colors && project.brand_data.colors.length > 0 && (
-                            <div className="flex gap-0.5 ml-1">
-                              {project.brand_data.colors.slice(0, 4).map((color) => (
-                                <div
-                                  key={color}
-                                  className="w-4 h-4 rounded-[4px] border border-slate-200/70 dark:border-slate-700/50"
-                                  style={{ backgroundColor: color }}
+
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 mb-2">
+                            <div
+                              className="rounded-lg px-2.5 py-1 border border-slate-200/70 dark:border-slate-700/60 bg-slate-50/80 dark:bg-slate-800/60 min-w-[120px] flex items-center justify-center"
+                            >
+                              <BrandKitLogo projectName={project.name} color={activeColor} style={selection.logoStyle} />
+                            </div>
+                            <div className="flex flex-wrap gap-1">
+                              {palette.slice(0, 6).map((color, index) => (
+                                <button
+                                  key={`${project.id}-list-${color}-${index}`}
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    selectBrandColor(project.id, index);
+                                  }}
+                                  className={`h-5 w-5 rounded-[6px] border transition-all ${
+                                    selection.colorIndex === index ? "ring-2 ring-offset-1 ring-offset-white dark:ring-offset-slate-900 ring-slate-500 scale-110" : ""
+                                  }`}
+                                  style={{ backgroundColor: color, borderColor: hexToRgba(color, 0.45) }}
                                 />
                               ))}
                             </div>
-                          )}
-                          <span className="text-[11px] text-slate-400 flex items-center gap-1 ml-auto flex-shrink-0">
-                            <Calendar className="w-3 h-3" />
-                            {formatDistanceToNow(new Date(project.created_at), { addSuffix: true })}
-                          </span>
-                          <span className="text-[11px] text-slate-400 font-semibold flex-shrink-0">
-                            {project.uploaded_images?.length || 0} assets
-                          </span>
-                        </div>
-                      </div>
+                            <div className="flex gap-1 ml-auto">
+                              {LOGO_STYLE_OPTIONS.slice(0, 3).map((option) => (
+                                <button
+                                  key={`${project.id}-list-style-${option.value}`}
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    selectLogoStyle(project.id, option.value);
+                                  }}
+                                  className={`h-6 rounded-md px-2 text-[10px] border ${
+                                    selection.logoStyle === option.value
+                                      ? "bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-900 dark:border-slate-100"
+                                      : "bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+                                  }`}
+                                >
+                                  {option.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
 
-                      {/* Actions */}
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 w-8 h-8 rounded-lg"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            deleteProject(project.id);
-                          }}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
-                        <div className="w-8 h-8 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all">
-                          <ArrowRight className="w-3.5 h-3.5 text-pink-500" />
+                          <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                            <span className="font-semibold tracking-widest uppercase">{project.uploaded_images?.length || 0} assets</span>
+                            <span>·</span>
+                            <span className="flex items-center gap-1">
+                              <Calendar className="w-3 h-3" />
+                              {formatDistanceToNow(new Date(project.created_at), { addSuffix: true })}
+                            </span>
+                            <span>·</span>
+                            <span>{activeColor}</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 w-8 h-8 rounded-lg"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              deleteProject(project.id);
+                            }}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                          <div className="w-8 h-8 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all">
+                            <ArrowRight className="w-3.5 h-3.5 text-pink-500" />
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                </Link>
-              </motion.div>
-            ))}
+                  </Link>
+                </motion.div>
+              );
+            })}
           </AnimatePresence>
         </motion.div>
       )}

@@ -8,6 +8,6 @@ export default async function HomePage() {
   if (user) {
     redirect("/dashboard");
   } else {
-    redirect(process.env.NEXT_PUBLIC_LANDING_URL || "http://localhost:5173");
+    redirect(process.env.NEXT_PUBLIC_LANDING_URL || "http://127.0.0.1:4173");
   }
 }

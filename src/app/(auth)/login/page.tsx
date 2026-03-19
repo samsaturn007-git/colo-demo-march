@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -16,27 +15,33 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const router = useRouter();
   const supabase = createClient();
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
+    const response = await fetch("/auth/login", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        email,
+        password,
+      }),
     });
 
-    if (error) {
-      toast.error(error.message);
+    const payload = await response.json();
+
+    if (!response.ok) {
+      toast.error(payload.error || "Unable to sign in.");
       setLoading(false);
       return;
     }
 
     toast.success("Logged in successfully!");
-    router.push("/dashboard");
-    router.refresh();
+    window.location.assign(payload.redirectTo || "/dashboard");
   }
 
   async function handleGoogleLogin() {
@@ -58,15 +63,18 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#fafbfc] text-slate-900 dark:text-slate-50 font-sans relative overflow-hidden">
+    <div
+      className="min-h-screen flex items-center justify-center bg-[#fafbfc] text-slate-900 font-sans relative overflow-hidden"
+      style={{ colorScheme: "light" }}
+    >
       {/* Background glowing aura */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120vw] h-[80vh] bg-pink-400/20 blur-[140px] rounded-[100%] pointer-events-none -z-10" />
 
       <div className="w-full max-w-md relative z-10 px-4">
         <div className="text-center mb-10">
           <a
-            href={process.env.NEXT_PUBLIC_LANDING_URL || "http://localhost:5173"}
-            className="inline-flex items-center gap-1 text-sm text-slate-400 hover:text-slate-600 dark:text-slate-300 transition-colors mb-6"
+            href={process.env.NEXT_PUBLIC_LANDING_URL || "http://127.0.0.1:4173"}
+            className="inline-flex items-center gap-1 text-sm text-slate-400 hover:text-slate-600 transition-colors mb-6"
           >
             ← Back to Home
           </a>
@@ -77,7 +85,7 @@ export default function LoginPage() {
             height={64}
             className="mx-auto w-16 h-16 rounded-2xl object-cover shadow-lg shadow-pink-500/15 ring-2 ring-pink-500/20 hover:ring-pink-500/40 hover:shadow-pink-500/25 transition-all mb-6"
           />
-          <h1 className="text-5xl font-semibold text-slate-900 dark:text-slate-50 font-[family-name:var(--font-playfair)] tracking-tight mb-2">
+          <h1 className="text-5xl font-semibold text-slate-900 font-[family-name:var(--font-playfair)] tracking-tight mb-2">
             Welcome <span className="italic">back</span>
           </h1>
           <p className="text-slate-500 font-medium">
@@ -85,10 +93,10 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <div className="card-soft p-8 relative">
+        <div className="bg-white border border-slate-100 shadow-[0_12px_48px_-12px_rgba(15,23,42,0.15)] rounded-3xl p-8 relative">
           <form onSubmit={handleLogin} className="space-y-6">
             <div className="space-y-2">
-              <Label htmlFor="email" className="text-slate-700 dark:text-slate-200 font-semibold ml-1">Email</Label>
+              <Label htmlFor="email" className="text-slate-700 font-semibold ml-1">Email</Label>
               <Input
                 id="email"
                 type="email"
@@ -96,12 +104,12 @@ export default function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="rounded-full bg-slate-50 dark:bg-slate-900/50/50 border-slate-200 dark:border-slate-700 h-12 px-4 shadow-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus-visible:ring-pink-500"
+                className="rounded-full !bg-slate-50 !border-slate-200 h-12 px-4 shadow-sm !text-slate-800 placeholder:!text-slate-400 focus-visible:!ring-pink-500"
               />
             </div>
             <div className="space-y-2">
               <div className="flex items-center justify-between ml-1 leading-none">
-                <Label htmlFor="password" className="text-slate-700 dark:text-slate-200 font-semibold">Password</Label>
+                <Label htmlFor="password" className="text-slate-700 font-semibold">Password</Label>
                 <Link href="#" className="text-xs font-semibold text-pink-500 hover:text-pink-600 transition-colors">
                   Forgot password?
                 </Link>
@@ -113,7 +121,7 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                className="rounded-full bg-slate-50 dark:bg-slate-900/50/50 border-slate-200 dark:border-slate-700 h-12 px-4 shadow-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus-visible:ring-pink-500"
+                className="rounded-full !bg-slate-50 !border-slate-200 h-12 px-4 shadow-sm !text-slate-800 placeholder:!text-slate-400 focus-visible:!ring-pink-500"
               />
             </div>
 
@@ -130,16 +138,16 @@ export default function LoginPage() {
 
           <div className="relative my-8">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-slate-100 dark:border-slate-800" />
+              <div className="w-full border-t border-slate-100" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-white dark:bg-slate-900 px-4 font-bold text-slate-400">Or</span>
+              <span className="bg-white px-4 font-bold text-slate-400">Or</span>
             </div>
           </div>
 
           <Button
             variant="outline"
-            className="w-full rounded-full h-12 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:bg-slate-900/50 text-slate-700 dark:text-slate-200 font-semibold shadow-sm transition-all active:scale-[0.98]"
+            className="w-full rounded-full h-12 !border-slate-200 !bg-white hover:!bg-slate-50 !text-slate-700 font-semibold shadow-sm transition-all active:scale-[0.98]"
             onClick={handleGoogleLogin}
             disabled={googleLoading}
           >

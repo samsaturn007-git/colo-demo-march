@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -26,8 +26,6 @@ import {
   BarChart3,
   Layers,
   Calendar,
-  CheckCircle2,
-  Circle,
 } from "lucide-react";
 import { formatDistanceToNow, format } from "date-fns";
 
@@ -43,7 +41,7 @@ interface RecentProject {
   id: string;
   name: string;
   created_at: string;
-  brand_data: { industry?: string; mood?: string } | null;
+  brand_data: { industry?: string; mood?: string; colors?: string[] } | null;
   uploaded_images: string[];
 }
 
@@ -98,10 +96,7 @@ function AnimatedCounter({ value, duration = 1.2 }: { value: number; duration?: 
   const isInView = useInView(ref, { once: true });
 
   useEffect(() => {
-    if (!isInView || value === 0) {
-      setCount(value);
-      return;
-    }
+    if (!isInView || value === 0) return;
 
     let startTime: number;
     let animationFrame: number;
@@ -123,7 +118,9 @@ function AnimatedCounter({ value, duration = 1.2 }: { value: number; duration?: 
     return () => cancelAnimationFrame(animationFrame);
   }, [value, duration, isInView]);
 
-  return <span ref={ref}>{count}</span>;
+  const displayValue = !isInView || value === 0 ? value : count;
+
+  return <span ref={ref}>{displayValue}</span>;
 }
 
 // ─── Skeleton Components ─────────────────────────────────────
@@ -188,7 +185,7 @@ const quickNavItems = [
 ];
 
 export default function DashboardPage() {
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const [stats, setStats] = useState<DashboardStats>({
     projects: 0,
@@ -217,53 +214,66 @@ export default function DashboardPage() {
         const {
           data: { user },
         } = await supabase.auth.getUser();
-        if (user) {
-          const { data: profile } = await supabase
-            .from("profiles")
-            .select("full_name")
-            .eq("id", user.id)
-            .single();
-          setUserName(
-            profile?.full_name || user.email?.split("@")[0] || ""
-          );
+
+        if (!user) {
+          setLoading(false);
+          return;
         }
 
-        const [projectsRes, pagesRes, creativesRes, leadsRes, campaignsRes] =
-          await Promise.all([
-            supabase
-              .from("projects")
-              .select("id, name, created_at, brand_data, uploaded_images")
-              .order("created_at", { ascending: false })
-              .limit(5),
-            supabase
-              .from("landing_pages")
-              .select("id, title, slug, status, created_at")
-              .order("created_at", { ascending: false })
-              .limit(5),
-            supabase
-              .from("ad_creatives")
-              .select("id", { count: "exact", head: true }),
-            supabase
-              .from("leads")
-              .select("id, name, email, created_at")
-              .order("created_at", { ascending: false })
-              .limit(5),
-            supabase
-              .from("campaigns")
-              .select("id", { count: "exact", head: true }),
-          ]);
+        // Load user name
+        const userMetadata = (user.user_metadata || {}) as Record<string, unknown>;
+        const metadataName =
+          (typeof userMetadata.full_name === "string" && userMetadata.full_name.trim()) ||
+          (typeof userMetadata.name === "string" && userMetadata.name.trim()) ||
+          (typeof userMetadata.preferred_username === "string" && userMetadata.preferred_username.trim()) ||
+          "";
+
+        let profileName = "";
+        const profileRes = await supabase
+          .from("profiles")
+          .select("full_name")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        if (!profileRes.error) {
+          profileName = profileRes.data?.full_name?.trim() || "";
+        }
+
+        const emailName = user.email?.split("@")[0] || "";
+        setUserName(profileName || metadataName || emailName);
+
+        // Load counts and recent data in parallel
+        const [
+          projectsCountRes,
+          pagesCountRes,
+          creativesCountRes,
+          leadsCountRes,
+          campaignsCountRes,
+          recentProjectsRes,
+          recentPagesRes,
+          recentLeadsRes,
+        ] = await Promise.all([
+          supabase.from("projects").select("id", { count: "exact", head: true }),
+          supabase.from("landing_pages").select("id", { count: "exact", head: true }),
+          supabase.from("ad_creatives").select("id", { count: "exact", head: true }),
+          supabase.from("leads").select("id", { count: "exact", head: true }),
+          supabase.from("campaigns").select("id", { count: "exact", head: true }),
+          supabase.from("projects").select("id, name, created_at, brand_data, uploaded_images").order("created_at", { ascending: false }).limit(4),
+          supabase.from("landing_pages").select("id, title, slug, status, created_at").order("created_at", { ascending: false }).limit(6),
+          supabase.from("leads").select("id, name, email, created_at").order("created_at", { ascending: false }).limit(8),
+        ]);
 
         setStats({
-          projects: projectsRes.data?.length || 0,
-          landingPages: pagesRes.data?.length || 0,
-          creatives: creativesRes.count || 0,
-          leads: leadsRes.data?.length || 0,
-          campaigns: campaignsRes.count || 0,
+          projects: projectsCountRes.count || 0,
+          landingPages: pagesCountRes.count || 0,
+          creatives: creativesCountRes.count || 0,
+          leads: leadsCountRes.count || 0,
+          campaigns: campaignsCountRes.count || 0,
         });
 
-        setRecentProjects(projectsRes.data || []);
-        setRecentPages(pagesRes.data || []);
-        setRecentLeads(leadsRes.data || []);
+        setRecentProjects((recentProjectsRes.data || []) as RecentProject[]);
+        setRecentPages((recentPagesRes.data || []) as RecentPage[]);
+        setRecentLeads((recentLeadsRes.data || []) as RecentLead[]);
       } catch (err) {
         console.error("Dashboard load error:", err);
       } finally {
@@ -299,8 +309,8 @@ export default function DashboardPage() {
   // Filtered nav items for search
   const filteredNavItems = searchQuery
     ? quickNavItems.filter((item) =>
-        item.label.toLowerCase().includes(searchQuery.toLowerCase())
-      )
+      item.label.toLowerCase().includes(searchQuery.toLowerCase())
+    )
     : quickNavItems;
 
   const handleSearchNav = useCallback(
@@ -408,14 +418,14 @@ export default function DashboardPage() {
 
         <div className="flex items-end justify-between">
           <div>
-            <h1 className="text-4xl font-semibold text-slate-900 dark:text-slate-50 font-[family-name:var(--font-playfair)] tracking-tight mb-2">
+            <h1 className="mb-2 pr-1 text-4xl font-semibold leading-[1.15] tracking-tight text-slate-900 dark:text-slate-50 font-[family-name:var(--font-playfair)]">
               {greeting}
               {userName ? ", " : "."}
               <motion.span
                 initial={{ opacity: 0, x: -10 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: 0.3 }}
-                className="italic bg-clip-text text-transparent bg-gradient-to-r from-pink-500 to-violet-500 ml-1"
+                className="ml-1 inline-block pr-1 italic bg-gradient-to-r from-pink-500 to-violet-500 bg-clip-text text-transparent"
               >
                 {userName}
               </motion.span>
@@ -438,11 +448,10 @@ export default function DashboardPage() {
       {/* Quick Navigation / Search Bar */}
       <motion.div variants={itemVariants} className="mb-8">
         <div
-          className={`relative bg-white dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border transition-all duration-300 ${
-            searchFocused
-              ? "border-pink-300 dark:border-pink-500/40 shadow-[0_0_0_3px_rgba(236,72,153,0.1)] dark:shadow-[0_0_0_3px_rgba(236,72,153,0.08)]"
-              : "border-slate-100 dark:border-slate-800/80 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)]"
-          }`}
+          className={`relative bg-white dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border transition-all duration-300 ${searchFocused
+            ? "border-pink-300 dark:border-pink-500/40 shadow-[0_0_0_3px_rgba(236,72,153,0.1)] dark:shadow-[0_0_0_3px_rgba(236,72,153,0.08)]"
+            : "border-slate-100 dark:border-slate-800/80 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)]"
+            }`}
         >
           <div className="flex items-center gap-3 px-5 py-3">
             <Search className="w-4.5 h-4.5 text-slate-400 flex-shrink-0" />
@@ -633,55 +642,6 @@ export default function DashboardPage() {
         </div>
       </motion.div>
 
-      {/* Onboarding Checklist - only show when not everything is done */}
-      {(stats.projects === 0 || stats.landingPages === 0 || stats.creatives === 0 || stats.leads === 0 || stats.campaigns === 0) && (
-        <motion.div variants={itemVariants} className="mb-8">
-          <div className="bg-white dark:bg-slate-900/90 backdrop-blur-xl rounded-2xl border border-slate-100 dark:border-slate-800/80 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] p-6">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="p-1.5 bg-pink-50 dark:bg-pink-500/10 rounded-lg">
-                <Zap className="w-4 h-4 text-pink-500" />
-              </div>
-              <div>
-                <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Getting Started</h2>
-                <p className="text-xs text-slate-500">Complete these steps to unlock the full potential of Equator</p>
-              </div>
-              <span className="ml-auto text-xs font-medium text-slate-400">
-                {[stats.projects > 0, stats.creatives > 0, stats.landingPages > 0, stats.campaigns > 0, stats.leads > 0].filter(Boolean).length}/5
-              </span>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
-              {[
-                { done: stats.projects > 0, label: "Create a project", desc: "Upload product images", href: "/projects/new" },
-                { done: stats.creatives > 0, label: "Generate creatives", desc: "AI ad copy & visuals", href: "/creatives" },
-                { done: stats.landingPages > 0, label: "Build a landing page", desc: "AI-powered pages", href: "/funnels" },
-                { done: stats.campaigns > 0, label: "Launch a campaign", desc: "Plan your ads", href: "/campaigns" },
-                { done: stats.leads > 0, label: "Capture a lead", desc: "Publish & share a page", href: "/leads" },
-              ].map((step) => (
-                <Link key={step.label} href={step.href}>
-                  <div className={`flex items-center gap-3 p-3 rounded-xl border transition-all cursor-pointer ${
-                    step.done
-                      ? "border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/50 dark:bg-emerald-500/5"
-                      : "border-slate-100 dark:border-slate-800 hover:border-pink-200 dark:hover:border-pink-500/30 hover:bg-pink-50/50 dark:hover:bg-pink-500/5"
-                  }`}>
-                    {step.done ? (
-                      <CheckCircle2 className="w-5 h-5 text-emerald-500 flex-shrink-0" />
-                    ) : (
-                      <Circle className="w-5 h-5 text-slate-300 dark:text-slate-600 flex-shrink-0" />
-                    )}
-                    <div className="min-w-0">
-                      <p className={`text-xs font-semibold ${step.done ? "text-emerald-700 dark:text-emerald-400 line-through" : "text-slate-700 dark:text-slate-200"}`}>
-                        {step.label}
-                      </p>
-                      <p className="text-[10px] text-slate-500 truncate">{step.desc}</p>
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </motion.div>
-      )}
-
       {/* Bottom Grid: Recent Activity + Recent Projects */}
       <motion.div
         variants={itemVariants}
@@ -722,19 +682,17 @@ export default function DashboardPage() {
                   >
                     {/* Colored left accent bar */}
                     <div
-                      className={`absolute left-0 top-2 bottom-2 w-0.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity ${
-                        item.type === "page"
-                          ? "bg-emerald-400"
-                          : "bg-amber-400"
-                      }`}
+                      className={`absolute left-0 top-2 bottom-2 w-0.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity ${item.type === "page"
+                        ? "bg-emerald-400"
+                        : "bg-amber-400"
+                        }`}
                     />
 
                     <div
-                      className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform ${
-                        item.type === "page"
-                          ? "bg-emerald-50 dark:bg-emerald-500/10"
-                          : "bg-amber-50 dark:bg-amber-500/10"
-                      }`}
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform ${item.type === "page"
+                        ? "bg-emerald-50 dark:bg-emerald-500/10"
+                        : "bg-amber-50 dark:bg-amber-500/10"
+                        }`}
                     >
                       {item.type === "page" ? (
                         <FileText className="w-4 h-4 text-emerald-500" />
@@ -755,11 +713,10 @@ export default function DashboardPage() {
                     </div>
                     {item.status && (
                       <span
-                        className={`text-[10px] font-bold uppercase px-2.5 py-1 rounded-md tracking-wider ${
-                          item.status === "published"
-                            ? "bg-emerald-100/50 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30"
-                            : "bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700"
-                        }`}
+                        className={`text-[10px] font-bold uppercase px-2.5 py-1 rounded-md tracking-wider ${item.status === "published"
+                          ? "bg-emerald-100/50 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700"
+                          }`}
                       >
                         {item.status}
                       </span>
