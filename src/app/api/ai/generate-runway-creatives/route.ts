@@ -25,6 +25,7 @@ export async function POST(request: NextRequest) {
       orientation = "landscape", // "landscape" | "portrait" | "square"
       quality = "1080p",    // "720p" | "1080p"
       uploadedImages = [],  // project's uploaded product images
+      useReferenceImages = true,
     } = await request.json();
 
     if (!brandData) {
@@ -100,21 +101,23 @@ export async function POST(request: NextRequest) {
     try {
       // Convert project's uploaded images to base64 data URIs for Runway
       // (Runway can't always fetch external URLs, but accepts data URIs)
-      const imageUrls = (uploadedImages as string[])
-        .filter((url: string) => typeof url === "string" && url.length > 0)
-        .slice(0, 3);
-
       const referenceImages: { uri: string }[] = [];
-      for (const imageUrl of imageUrls) {
-        try {
-          const imgRes = await fetch(imageUrl);
-          if (!imgRes.ok) continue;
-          const buf = Buffer.from(await imgRes.arrayBuffer());
-          const contentType = imgRes.headers.get("content-type") || "image/png";
-          const dataUri = `data:${contentType};base64,${buf.toString("base64")}`;
-          referenceImages.push({ uri: dataUri });
-        } catch {
-          // Skip images that can't be fetched
+      if (useReferenceImages) {
+        const imageUrls = (uploadedImages as string[])
+          .filter((url: string) => typeof url === "string" && url.length > 0)
+          .slice(0, 3);
+
+        for (const imageUrl of imageUrls) {
+          try {
+            const imgRes = await fetch(imageUrl);
+            if (!imgRes.ok) continue;
+            const buf = Buffer.from(await imgRes.arrayBuffer());
+            const contentType = imgRes.headers.get("content-type") || "image/png";
+            const dataUri = `data:${contentType};base64,${buf.toString("base64")}`;
+            referenceImages.push({ uri: dataUri });
+          } catch {
+            // Skip images that can't be fetched
+          }
         }
       }
 
@@ -148,27 +151,26 @@ function buildPrompt(ctx: {
   tone: string;
   customPrompt?: string;
 }): string {
+  const trimmedPrompt = typeof ctx.customPrompt === "string" ? ctx.customPrompt.trim() : "";
   const parts = [
-    // Core subject
-    `High-end commercial photograph for "${ctx.businessName}".`,
-    ctx.productDesc && `Subject: ${ctx.productDesc}.`,
+    `Create a premium ad creative for "${ctx.businessName}".`,
+    trimmedPrompt && `Primary creative brief: ${trimmedPrompt}.`,
+    trimmedPrompt && "Treat the primary creative brief as the highest-priority instruction for subject matter, scene, composition, and mood.",
+    trimmedPrompt && "Do not replace the requested concept with a generic product shot or unrelated stock scene.",
+    ctx.productDesc && `Product or offer context: ${ctx.productDesc}.`,
     ctx.industry && `Industry: ${ctx.industry}.`,
-
-    // Visual direction
-    ctx.colors.length > 0 && `Color palette: ${ctx.colors.join(", ")} — use these as accents in the environment and lighting, not as flat backgrounds.`,
-    `Visual style: ${ctx.style}. Mood: ${ctx.tone}.`,
-    ctx.targetAudience && `The image should resonate with: ${ctx.targetAudience}.`,
-
-    // Quality directives
+    ctx.targetAudience && `Audience resonance: ${ctx.targetAudience}.`,
+    ctx.usps.length > 0 && `Key differentiators to hint at visually: ${ctx.usps.join(", ")}.`,
+    ctx.colors.length > 0 && `Brand palette: ${ctx.colors.join(", ")}. Use these as accents in lighting, styling, or environment.`,
+    `Visual style: ${ctx.style}. Brand tone: ${ctx.tone}.`,
+    "Keep the result recognizably on-brand, but never let generic brand defaults override the primary creative brief.",
+    "If reference images are provided, preserve the real product identity and materials while still following the requested concept.",
     "Shot on a professional camera with shallow depth of field.",
     "Studio-quality lighting with soft shadows and natural highlights.",
     "Clean, uncluttered composition with strong focal point.",
     "Photorealistic rendering — no AI artifacts, no distorted text, no warped geometry.",
     "Absolutely NO text, NO logos, NO watermarks, NO overlays of any kind.",
     "No generic stock-photo poses or expressions.",
-
-    // Custom direction last (overrides)
-    ctx.customPrompt && ctx.customPrompt,
   ];
   return parts.filter(Boolean).join(" ");
 }

@@ -14,6 +14,8 @@ const RUNWAY_BASE_URL = "https://api.dev.runwayml.com";
 const RUNWAY_API_VERSION = "2024-11-06";
 const POLL_INTERVAL_MS = 5000; // Runway recommends no faster than 5s
 const MAX_POLL_ATTEMPTS = 60; // 5 min max wait
+const DEFAULT_REFERENCE_IMAGE_URI =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+b5n8AAAAASUVORK5CYII=";
 
 // Credit costs
 export const CREDITS = {
@@ -89,11 +91,9 @@ export async function generateImage(options: {
     ratio: options.ratio || "1080:1080",
   };
 
-  // referenceImages is required by the API with at least 1 item
-  if (!options.referenceImages?.length) {
-    throw new Error("Runway requires at least one reference image");
-  }
-  body.referenceImages = options.referenceImages.slice(0, 3);
+  body.referenceImages = options.referenceImages?.length
+    ? options.referenceImages.slice(0, 3)
+    : [{ uri: DEFAULT_REFERENCE_IMAGE_URI }];
 
   if (options.seed !== undefined) {
     body.seed = options.seed;
