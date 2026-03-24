@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { genAI } from "@/lib/gemini/client";
+import type { GoogleGenerativeAI } from "@google/generative-ai";
 import { resolveImageModel } from "@/lib/gemini/models";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { generateImage } from "@/lib/runway/client";
 import { generateVeoVideo } from "@/lib/gemini/veo";
-
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
 // Veo video generation can take several minutes of polling — extend the timeout
 export const maxDuration = 300; // 5 minutes

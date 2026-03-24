@@ -115,7 +115,7 @@ function CrmContent() {
 
     const [projectsRes, leadsRes] = await Promise.all([
       supabase.from("projects").select("id, name"),
-      supabase.from("leads").select("*"),
+      supabase.from("leads").select("*").order("created_at", { ascending: false }),
     ]);
 
     if (projectsRes.data) setProjects(projectsRes.data);

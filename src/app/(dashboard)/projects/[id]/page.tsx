@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -226,7 +226,7 @@ export default function ProjectDetailPage() {
   const [editBrand, setEditBrand] = useState<BrandData | null>(null);
   const [uploading, setUploading] = useState(false);
   const [projectStats, setProjectStats] = useState({ pages: 0, creatives: 0, leads: 0 });
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     accept: { "image/*": [".png", ".jpg", ".jpeg", ".webp"] },

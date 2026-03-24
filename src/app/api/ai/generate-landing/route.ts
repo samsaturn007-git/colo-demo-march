@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { genAI } from "@/lib/gemini/client";
 import { resolveModel } from "@/lib/gemini/models";
-
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
 interface CreativeAssetInput {
   id?: string;

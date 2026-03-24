@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useMemo } from "react";
 import { toBlob } from "html-to-image";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -50,7 +50,7 @@ export function LogoMaker({ project, onLogoSaved }: LogoMakerProps) {
   const logoRef = useRef<HTMLDivElement>(null);
   const loadedFontsRef = useRef(new Set<string>());
   const pendingFontsRef = useRef(new Map<string, Promise<void>>());
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   const loadFont = useCallback((fontFamily: string) => {
     if (!fontFamily || loadedFontsRef.current.has(fontFamily)) return Promise.resolve();

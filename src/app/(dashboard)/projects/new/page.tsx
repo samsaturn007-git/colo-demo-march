@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { ImageUploader } from "@/components/projects/image-uploader";
@@ -153,7 +153,7 @@ export default function NewProjectPage() {
   const [hasDraft, setHasDraft] = useState(false);
   const [perspective, setPerspective] = useState<PerspectiveType>("strategist");
   const router = useRouter();
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const { model } = useModelPreference();
   const userReplyCount = chatMessages.filter((message) => message.role === "user").length;
   const aggregatedCanvas = chatMessages.reduce<BrandCanvas>(

@@ -189,7 +189,7 @@ export default function ProjectsPage() {
       return {};
     }
   });
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   useEffect(() => {
     loadProjects();

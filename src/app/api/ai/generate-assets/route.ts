@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { genAI } from "@/lib/gemini/client";
 import { resolveImageModel } from "@/lib/gemini/models";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
 /**
  * Generate supplementary visual assets (icons, banners, decorative images)
@@ -84,11 +82,12 @@ export async function POST(request: NextRequest) {
       const result = await imageModel.generateContent(parts);
       const response = result.response;
 
+      const supabase = await createServerSupabaseClient();
+      const { data: { user } } = await supabase.auth.getUser();
+
       if (response.candidates?.[0]?.content?.parts) {
         for (const part of response.candidates[0].content.parts) {
           if (part.inlineData?.data) {
-            const supabase = await createServerSupabaseClient();
-            const { data: { user } } = await supabase.auth.getUser();
 
             if (user) {
               const fileName = `${user.id}/generated-${primaryAsset}-${Date.now()}.png`;

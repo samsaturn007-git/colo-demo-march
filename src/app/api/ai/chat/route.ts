@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { genAI } from "@/lib/gemini/client";
 import {
   VALID_GEMINI_MODELS,
   resolveModel,
   type GeminiModelValue,
 } from "@/lib/gemini/models";
 import type { PerspectiveType } from "@/types";
-
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
 function tryParseJson(value: string): unknown | null {
   try {
