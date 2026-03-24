@@ -29,8 +29,7 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // Redirect unauthenticated users to the landing page
-  const landingUrl = process.env.NEXT_PUBLIC_LANDING_URL || "http://127.0.0.1:4173";
+  // Redirect unauthenticated users to login
   if (
     !user &&
     !request.nextUrl.pathname.startsWith("/login") &&
@@ -41,7 +40,9 @@ export async function updateSession(request: NextRequest) {
     !request.nextUrl.pathname.startsWith("/api/leads") &&
     request.nextUrl.pathname !== "/"
   ) {
-    return NextResponse.redirect(landingUrl);
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    return NextResponse.redirect(url);
   }
 
   // Redirect authenticated users away from auth pages
