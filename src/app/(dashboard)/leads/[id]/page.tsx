@@ -7,7 +7,6 @@ import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -44,18 +43,43 @@ const STAGE_ORDER: LeadStage[] = ["new", "qualified", "follow_up", "won", "lost"
 const OWNER_POOL = ["Aisha", "Rohan", "Meera", "Kabir"];
 
 const STAGE_CONFIG: Record<LeadStage, { label: string; color: string; bg: string; border: string }> = {
-  new: { label: "New", color: "text-sky-700", bg: "bg-sky-50", border: "border-sky-200" },
-  qualified: { label: "Qualified", color: "text-indigo-700", bg: "bg-indigo-50", border: "border-indigo-200" },
-  follow_up: { label: "Follow-up", color: "text-amber-700", bg: "bg-amber-50", border: "border-amber-200" },
-  won: { label: "Won", color: "text-emerald-700", bg: "bg-emerald-50", border: "border-emerald-200" },
-  lost: { label: "Lost", color: "text-rose-700", bg: "bg-rose-50", border: "border-rose-200" },
+  new: {
+    label: "New",
+    color: "text-sky-700 dark:text-sky-300",
+    bg: "bg-sky-50 dark:bg-sky-500/10",
+    border: "border-sky-200 dark:border-sky-500/25",
+  },
+  qualified: {
+    label: "Qualified",
+    color: "text-indigo-700 dark:text-indigo-300",
+    bg: "bg-indigo-50 dark:bg-indigo-500/10",
+    border: "border-indigo-200 dark:border-indigo-500/25",
+  },
+  follow_up: {
+    label: "Follow-up",
+    color: "text-amber-700 dark:text-amber-300",
+    bg: "bg-amber-50 dark:bg-amber-500/10",
+    border: "border-amber-200 dark:border-amber-500/25",
+  },
+  won: {
+    label: "Won",
+    color: "text-emerald-700 dark:text-emerald-300",
+    bg: "bg-emerald-50 dark:bg-emerald-500/10",
+    border: "border-emerald-200 dark:border-emerald-500/25",
+  },
+  lost: {
+    label: "Lost",
+    color: "text-rose-700 dark:text-rose-300",
+    bg: "bg-rose-50 dark:bg-rose-500/10",
+    border: "border-rose-200 dark:border-rose-500/25",
+  },
 };
 
 const CHANNEL_CONFIG: Record<TouchpointChannel, { label: string; color: string; bg: string }> = {
-  call: { label: "Call", color: "text-emerald-700", bg: "bg-emerald-50" },
-  email: { label: "Email", color: "text-blue-700", bg: "bg-blue-50" },
-  whatsapp: { label: "WhatsApp", color: "text-green-700", bg: "bg-green-50" },
-  note: { label: "Note", color: "text-slate-700", bg: "bg-slate-50" },
+  call: { label: "Call", color: "text-emerald-700 dark:text-emerald-300", bg: "bg-emerald-50 dark:bg-emerald-500/10" },
+  email: { label: "Email", color: "text-blue-700 dark:text-blue-300", bg: "bg-blue-50 dark:bg-blue-500/10" },
+  whatsapp: { label: "WhatsApp", color: "text-green-700 dark:text-green-300", bg: "bg-green-50 dark:bg-green-500/10" },
+  note: { label: "Note", color: "text-slate-700 dark:text-slate-300", bg: "bg-slate-50 dark:bg-slate-500/10" },
 };
 
 const OWNER_COLORS: Record<string, string> = {
@@ -75,14 +99,6 @@ function safeDate(value: string | null) {
 
 function formatMoney(value: number) {
   return currencyFormatter.format(Math.max(0, value));
-}
-
-function defaultActionByStage(stage: LeadStage) {
-  if (stage === "new") return "Send intro WhatsApp + consultation link";
-  if (stage === "qualified") return "Book 10-min concierge call";
-  if (stage === "follow_up") return "Nudge with ingredient proof carousel";
-  if (stage === "won") return "Handover to onboarding + retention flow";
-  return "Archive with 30-day reactivation reminder";
 }
 
 function nextStage(current: LeadStage): LeadStage {
@@ -109,7 +125,6 @@ export default function LeadDetailPage() {
 
   // Related data for display
   const [projectName, setProjectName] = useState("");
-  const [campaignName, setCampaignName] = useState("");
   const [landingPageTitle, setLandingPageTitle] = useState("");
 
   const fetchLead = useCallback(async () => {
@@ -130,20 +145,22 @@ export default function LeadDetailPage() {
     setLead(data as Lead);
 
     // Load related names
-    const [projectRes, campaignRes, pageRes] = await Promise.all([
+    const [projectRes, pageRes] = await Promise.all([
       data.project_id ? supabase.from("projects").select("name").eq("id", data.project_id).single() : null,
-      data.campaign_id ? supabase.from("campaigns").select("name").eq("id", data.campaign_id).single() : null,
       data.landing_page_id ? supabase.from("landing_pages").select("title").eq("id", data.landing_page_id).single() : null,
     ]);
 
     setProjectName(projectRes?.data?.name || "Unknown");
-    setCampaignName(campaignRes?.data?.name || "Not linked");
     setLandingPageTitle(pageRes?.data?.title || "Not linked");
     setLoading(false);
   }, [leadId, supabase]);
 
   useEffect(() => {
-    fetchLead();
+    const timer = window.setTimeout(() => {
+      void fetchLead();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, [fetchLead]);
 
   if (loading) {
@@ -157,16 +174,16 @@ export default function LeadDetailPage() {
   if (!lead) {
     return (
       <div className="relative min-h-[70vh] pb-16">
-        <div className="mb-6 flex items-center gap-2 text-sm text-slate-500">
-          <Link href={backHref} className="inline-flex items-center gap-1 hover:text-slate-800">
+        <div className="mb-6 flex items-center gap-2 text-sm text-muted-foreground">
+          <Link href={backHref} className="inline-flex items-center gap-1 hover:text-foreground">
             <ArrowLeft className="h-4 w-4" /> Back to CRM
           </Link>
         </div>
-        <Card className="border-slate-200 bg-white shadow-sm">
+        <Card className="border-border/70 bg-card/95 shadow-sm">
           <CardContent className="py-16 text-center">
-            <h1 className="text-2xl font-semibold text-slate-900">Lead not found</h1>
-            <p className="mt-2 text-sm text-slate-500">This lead may have been removed.</p>
-            <Button asChild className="mt-4 bg-slate-900 text-white hover:bg-slate-800">
+            <h1 className="text-2xl font-semibold text-foreground">Lead not found</h1>
+            <p className="mt-2 text-sm text-muted-foreground">This lead may have been removed.</p>
+            <Button asChild className="mt-4 bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200">
               <Link href={backHref}>Return to CRM</Link>
             </Button>
           </CardContent>
@@ -176,6 +193,9 @@ export default function LeadDetailPage() {
   }
 
   const leadData = lead;
+  const enquiryMessage = typeof leadData.metadata?.message === "string" ? leadData.metadata.message : "";
+  const enquiryCompany = typeof leadData.metadata?.company === "string" ? leadData.metadata.company : "";
+  const enquiryEntryPoint = typeof leadData.metadata?.entry_point === "string" ? leadData.metadata.entry_point : "";
 
   async function updateLead(patch: Partial<Lead>) {
     setLead((current) => {
@@ -252,33 +272,38 @@ export default function LeadDetailPage() {
     router.push(backHref);
   }
 
-  const stageConfig = STAGE_CONFIG[leadData.stage];
+  const stageConfig = STAGE_CONFIG[leadData.stage as LeadStage] ?? {
+    label: leadData.stage ?? "Unknown",
+    color: "text-slate-700 dark:text-slate-300",
+    bg: "bg-slate-50 dark:bg-slate-500/10",
+    border: "border-slate-200 dark:border-slate-500/25",
+  };
 
   return (
     <div className="space-y-6 pb-20">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-500">
-            <Link href={backHref} className="inline-flex items-center gap-1 hover:text-slate-800">
+          <div className="mb-2 flex items-center gap-2 text-sm font-medium text-muted-foreground">
+            <Link href={backHref} className="inline-flex items-center gap-1 hover:text-foreground">
               <ArrowLeft className="h-4 w-4" /> CRM
             </Link>
             <span>/</span>
-            <span className="text-slate-800">Lead Workspace</span>
+            <span className="text-foreground/80">Lead Workspace</span>
           </div>
-          <h1 className="text-4xl font-semibold tracking-tight text-slate-900">Lead Workspace</h1>
-          <p className="mt-2 text-slate-500">Manage touchpoints, ownership, and next actions from one page.</p>
+          <h1 className="text-4xl font-semibold tracking-tight text-foreground">Lead Workspace</h1>
+          <p className="mt-2 text-muted-foreground">Manage touchpoints, ownership, and next actions from one page.</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" className="border-slate-300" onClick={saveLeadChanges}>
+          <Button variant="outline" size="sm" className="border-border bg-background/80 text-foreground hover:bg-accent" onClick={saveLeadChanges}>
             <Save className="mr-1.5 h-3.5 w-3.5" /> Save
           </Button>
-          <Button asChild variant="outline" size="sm" className="border-slate-300">
+          <Button asChild variant="outline" size="sm" className="border-border bg-background/80 text-foreground hover:bg-accent">
             <Link href={backHref}>Back to CRM</Link>
           </Button>
         </div>
       </div>
 
-      <Card className="border-slate-200 bg-white shadow-sm">
+      <Card className="border-border/70 bg-card/95 shadow-sm">
         <CardContent className="p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex min-w-0 items-start gap-4">
@@ -286,26 +311,25 @@ export default function LeadDetailPage() {
                 {leadData.name.charAt(0)}
               </div>
               <div className="min-w-0">
-                <h1 className="truncate text-2xl font-semibold text-slate-900">{leadData.name}</h1>
-                <p className="truncate text-sm text-slate-500">{leadData.email}</p>
+                <h1 className="truncate text-2xl font-semibold text-foreground">{leadData.name}</h1>
+                <p className="truncate text-sm text-muted-foreground">{leadData.email}</p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   <span className={`rounded-lg border px-2 py-0.5 text-xs font-medium ${stageConfig.bg} ${stageConfig.color} ${stageConfig.border}`}>
                     {stageConfig.label}
                   </span>
-                  <span className="rounded-lg border border-slate-300 bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">{leadData.owner || "Unassigned"}</span>
+                  <span className="rounded-lg border border-border bg-muted px-2 py-0.5 text-xs font-medium text-foreground">{leadData.owner || "Unassigned"}</span>
                 </div>
               </div>
             </div>
             <div className="grid gap-2 text-right">
-              <p className="text-xs uppercase tracking-widest text-slate-400">Expected Value</p>
-              <p className="text-2xl font-semibold text-slate-900">{formatMoney(leadData.expected_value)}</p>
-              <p className="text-sm text-slate-500">Score {leadData.score}/100</p>
+              <p className="text-xs uppercase tracking-widest text-muted-foreground/80">Expected Value</p>
+              <p className="text-2xl font-semibold text-foreground">{formatMoney(leadData.expected_value)}</p>
+              <p className="text-sm text-muted-foreground">Score {leadData.score}/100</p>
             </div>
           </div>
 
           <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <MiniMetric label="Project" value={projectName} />
-            <MiniMetric label="Campaign" value={campaignName} />
             <MiniMetric label="Landing Page" value={landingPageTitle} />
             <MiniMetric label="Follow-up" value={leadData.follow_up_by ? format(safeDate(leadData.follow_up_by), "MMM d, h:mm a") : "Not set"} />
           </div>
@@ -314,21 +338,21 @@ export default function LeadDetailPage() {
 
       <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
         <div className="space-y-5">
-          <Card className="border-slate-200 bg-white shadow-sm">
+          <Card className="border-border/70 bg-card/95 shadow-sm">
             <CardHeader className="pb-3">
               <CardTitle className="text-base">Contact & Attribution</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-xl border border-slate-200 p-4">
-                <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">Contact</p>
-                <div className="mt-3 space-y-2.5 text-sm text-slate-700">
-                  <p className="flex items-center gap-2"><Mail className="h-4 w-4 text-slate-400" /> {leadData.email}</p>
-                  <p className="flex items-center gap-2"><Phone className="h-4 w-4 text-slate-400" /> {leadData.phone || "No phone provided"}</p>
-                  <p className="flex items-center gap-2"><UserRound className="h-4 w-4 text-slate-400" /> Owner: {leadData.owner || "Unassigned"}</p>
+              <div className="rounded-xl border border-border/70 bg-background/40 p-4">
+                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Contact</p>
+                <div className="mt-3 space-y-2.5 text-sm text-slate-700 dark:text-slate-300">
+                  <p className="flex items-center gap-2"><Mail className="h-4 w-4 text-muted-foreground" /> {leadData.email}</p>
+                  <p className="flex items-center gap-2"><Phone className="h-4 w-4 text-muted-foreground" /> {leadData.phone || "No phone provided"}</p>
+                  <p className="flex items-center gap-2"><UserRound className="h-4 w-4 text-muted-foreground" /> Owner: {leadData.owner || "Unassigned"}</p>
                 </div>
               </div>
-              <div className="rounded-xl border border-slate-200 p-4">
-                <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">Attribution</p>
+              <div className="rounded-xl border border-border/70 bg-background/40 p-4">
+                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Attribution</p>
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   <Badge variant="outline" className="text-xs">{leadData.utm_source || "direct"}</Badge>
                   <Badge variant="outline" className="text-xs">{leadData.utm_medium || "session"}</Badge>
@@ -339,33 +363,47 @@ export default function LeadDetailPage() {
                     <Badge key={tag} variant="secondary" className="text-xs">{tag}</Badge>
                   ))}
                 </div>
+                {(enquiryEntryPoint || enquiryCompany || enquiryMessage) && (
+                  <div className="mt-4 rounded-xl border border-border/70 bg-muted/40 p-3">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Enquiry Context</p>
+                    <div className="mt-2 space-y-1.5 text-sm text-slate-700 dark:text-slate-300">
+                      {enquiryEntryPoint && (
+                        <p>Source: {enquiryEntryPoint.replace(/_/g, " ")}</p>
+                      )}
+                      {enquiryCompany && <p>Company: {enquiryCompany}</p>}
+                      {enquiryMessage && (
+                        <p className="leading-relaxed text-muted-foreground">{enquiryMessage}</p>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-slate-200 bg-white shadow-sm">
+          <Card className="border-border/70 bg-card/95 shadow-sm">
             <CardHeader className="pb-3">
               <CardTitle className="text-base">Interaction Log</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {touchpoints.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-sm text-slate-400">No interactions logged yet</p>
+                <p className="rounded-xl border border-dashed border-border/70 p-4 text-center text-sm text-muted-foreground">No interactions logged yet</p>
               ) : (
                 touchpoints.map((tp) => (
-                  <div key={tp.id} className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                  <div key={tp.id} className="flex items-start gap-3 rounded-xl border border-border/70 bg-muted/40 p-3">
                     <span className={`mt-0.5 shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${CHANNEL_CONFIG[tp.channel].bg} ${CHANNEL_CONFIG[tp.channel].color}`}>
                       {tp.channel}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm text-slate-700">{tp.summary}</p>
-                      <p className="mt-1 text-xs text-slate-400">By {tp.actor} · {format(safeDate(tp.at), "MMM d, h:mm a")}</p>
+                      <p className="text-sm text-slate-700 dark:text-slate-300">{tp.summary}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">By {tp.actor} · {format(safeDate(tp.at), "MMM d, h:mm a")}</p>
                     </div>
                   </div>
                 ))
               )}
 
-              <div className="rounded-xl border border-slate-200 p-3">
-                <Label className="text-xs text-slate-500">Add manual note</Label>
+              <div className="rounded-xl border border-border/70 bg-background/40 p-3">
+                <Label className="text-xs text-muted-foreground">Add manual note</Label>
                 <Textarea
                   value={noteDraft}
                   onChange={(event) => setNoteDraft(event.target.value)}
@@ -373,7 +411,7 @@ export default function LeadDetailPage() {
                   className="mt-2 min-h-[92px]"
                 />
                 <div className="mt-2 flex justify-end">
-                  <Button size="sm" className="bg-slate-900 text-white hover:bg-slate-800" onClick={addManualNote}>
+                  <Button size="sm" className="bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200" onClick={addManualNote}>
                     <MessageCircle className="mr-1.5 h-3.5 w-3.5" /> Log Note
                   </Button>
                 </div>
@@ -383,13 +421,13 @@ export default function LeadDetailPage() {
         </div>
 
         <div className="space-y-5 lg:sticky lg:top-6 lg:self-start">
-          <Card className="border-slate-200 bg-white shadow-sm">
+          <Card className="border-border/70 bg-card/95 shadow-sm">
             <CardHeader className="pb-3">
               <CardTitle className="text-base">Lead Management</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-1.5">
-                <Label className="text-xs text-slate-500">Stage</Label>
+                <Label className="text-xs text-muted-foreground">Stage</Label>
                 <Select
                   value={leadData.stage}
                   onValueChange={(value) => {
@@ -408,7 +446,7 @@ export default function LeadDetailPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs text-slate-500">Owner</Label>
+                <Label className="text-xs text-muted-foreground">Owner</Label>
                 <Select
                   value={leadData.owner || ""}
                   onValueChange={(owner) => {
@@ -429,7 +467,7 @@ export default function LeadDetailPage() {
                 <Button variant="outline" size="sm" onClick={snoozeFollowUp}>
                   <Clock3 className="mr-1.5 h-3.5 w-3.5" /> Snooze
                 </Button>
-                <Button size="sm" className="bg-slate-900 text-white hover:bg-slate-800" onClick={advanceStage}>
+                <Button size="sm" className="bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200" onClick={advanceStage}>
                   <ArrowRight className="mr-1.5 h-3.5 w-3.5" /> Advance
                 </Button>
               </div>
@@ -448,18 +486,18 @@ export default function LeadDetailPage() {
                 ))}
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">Timeline</p>
-                <div className="mt-2 space-y-2 text-sm text-slate-600">
-                  <p className="flex items-center gap-2"><CalendarClock className="h-4 w-4 text-slate-400" /> Captured {format(safeDate(leadData.created_at), "MMM d, yyyy h:mm a")}</p>
-                  <p className="flex items-center gap-2"><Target className="h-4 w-4 text-slate-400" /> Follow-up {leadData.follow_up_by ? format(safeDate(leadData.follow_up_by), "MMM d, yyyy h:mm a") : "Not set"}</p>
+              <div className="rounded-xl border border-border/70 bg-muted/40 p-3">
+                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Timeline</p>
+                <div className="mt-2 space-y-2 text-sm text-slate-600 dark:text-slate-300">
+                  <p className="flex items-center gap-2"><CalendarClock className="h-4 w-4 text-muted-foreground" /> Captured {format(safeDate(leadData.created_at), "MMM d, yyyy h:mm a")}</p>
+                  <p className="flex items-center gap-2"><Target className="h-4 w-4 text-muted-foreground" /> Follow-up {leadData.follow_up_by ? format(safeDate(leadData.follow_up_by), "MMM d, yyyy h:mm a") : "Not set"}</p>
                 </div>
               </div>
 
               <Button
                 variant="outline"
                 size="sm"
-                className="w-full border-rose-300 text-rose-700 hover:bg-rose-50"
+                className="w-full border-rose-300 text-rose-700 hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-300 dark:hover:bg-rose-500/10"
                 onClick={archiveLead}
               >
                 <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Archive Lead
@@ -474,9 +512,9 @@ export default function LeadDetailPage() {
 
 function MiniMetric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-      <p className="text-[10px] uppercase tracking-widest text-slate-500">{label}</p>
-      <p className="mt-1 truncate text-sm font-medium text-slate-900">{value}</p>
+    <div className="rounded-xl border border-border/70 bg-muted/40 p-3">
+      <p className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</p>
+      <p className="mt-1 truncate text-sm font-medium text-foreground">{value}</p>
     </div>
   );
 }

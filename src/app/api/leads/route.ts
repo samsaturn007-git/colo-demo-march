@@ -1,17 +1,48 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
+// Handle preflight CORS requests from externally hosted landing pages
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
 // Public endpoint - no auth required for lead capture
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { project_id, landing_page_id, name, email, phone, utm_source, utm_medium, utm_campaign } = body;
+    const {
+      project_id,
+      landing_page_id,
+      name,
+      email,
+      phone,
+      utm_source,
+      utm_medium,
+      utm_campaign,
+      message,
+      metadata,
+    } = body;
 
     if (!project_id || !email || !name) {
       return NextResponse.json(
         { error: "Name, email, and project_id are required" },
-        { status: 400 }
+        { status: 400, headers: CORS_HEADERS }
       );
+    }
+
+    const sanitizedMetadata =
+      metadata && typeof metadata === "object" && !Array.isArray(metadata)
+        ? { ...metadata }
+        : {};
+
+    if (typeof message === "string" && message.trim()) {
+      sanitizedMetadata.message = message.trim();
     }
 
     const supabase = await createServerSupabaseClient();
@@ -27,20 +58,20 @@ export async function POST(request: NextRequest) {
         utm_source: utm_source || null,
         utm_medium: utm_medium || null,
         utm_campaign: utm_campaign || null,
-        metadata: {},
+        metadata: sanitizedMetadata,
       })
       .select()
       .single();
 
     if (error) {
       console.error("Lead capture error:", error);
-      return NextResponse.json({ error: "Failed to capture lead" }, { status: 500 });
+      return NextResponse.json({ error: "Failed to capture lead" }, { status: 500, headers: CORS_HEADERS });
     }
 
-    return NextResponse.json({ success: true, lead: data });
+    return NextResponse.json({ success: true, lead: data }, { headers: CORS_HEADERS });
   } catch (error) {
     console.error("Lead capture error:", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error" }, { status: 500, headers: CORS_HEADERS });
   }
 }
 

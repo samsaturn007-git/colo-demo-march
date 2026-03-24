@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -449,7 +450,11 @@ export default function ProjectsPage() {
                         background: `linear-gradient(135deg, ${hexToRgba(activeColor, 0.2)} 0%, ${hexToRgba(activeColor, 0.06)} 100%)`,
                       }}
                     >
-                      <BrandKitLogo projectName={project.name} color={activeColor} style={selection.logoStyle} />
+                      {(project.logo_url || project.brand_data?.logo_url) ? (
+                        <Image src={(project.logo_url || project.brand_data?.logo_url)!} alt={`${project.name} logo`} width={100} height={60} className="object-contain max-h-[60px]" />
+                      ) : (
+                        <BrandKitLogo projectName={project.name} color={activeColor} style={selection.logoStyle} />
+                      )}
                     </div>
                   </div>
                 </Link>
@@ -470,7 +475,7 @@ export default function ProjectsPage() {
             No projects yet
           </h3>
           <p className="text-slate-500 max-w-sm mb-8 leading-relaxed">
-            Create your first project — upload product images and let AI build your brand profile, landing pages, and campaigns.
+            Create your first project — upload product images and let AI build your brand profile and landing pages.
           </p>
           <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }}>
             <Link href="/projects/new">
@@ -566,7 +571,11 @@ export default function ProjectsPage() {
                             background: `linear-gradient(140deg, ${hexToRgba(activeColor, 0.19)} 0%, ${hexToRgba(secondaryColor, 0.12)} 100%)`,
                           }}
                         >
-                          <BrandKitLogo projectName={project.name} color={activeColor} style={selection.logoStyle} />
+                          {(project.logo_url || project.brand_data?.logo_url) ? (
+                            <Image src={(project.logo_url || project.brand_data?.logo_url)!} alt={`${project.name} logo`} width={120} height={80} className="object-contain max-h-[80px]" />
+                          ) : (
+                            <BrandKitLogo projectName={project.name} color={activeColor} style={selection.logoStyle} />
+                          )}
                         </div>
 
                         <div className="space-y-3 mb-4">

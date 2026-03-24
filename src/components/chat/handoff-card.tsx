@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { ArrowRight, FileText, Sparkles, Megaphone, Users } from "lucide-react";
+import { ArrowRight, FileText, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { HandoffSignal, HandoffType } from "@/types";
 
@@ -30,18 +30,6 @@ const handoffConfig: Record<HandoffType, {
     title: "Generate Ad Creatives",
     gradient: "from-violet-500 to-purple-500",
     href: (id) => `/creatives?project=${id}`,
-  },
-  campaign: {
-    icon: Megaphone,
-    title: "Launch Campaign",
-    gradient: "from-orange-500 to-amber-500",
-    href: (id) => `/campaigns?project=${id}`,
-  },
-  icp: {
-    icon: Users,
-    title: "Generate ICP / Audience",
-    gradient: "from-emerald-500 to-teal-500",
-    href: (id) => `/campaigns?project=${id}&tab=audience`,
   },
 };
 

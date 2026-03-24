@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import {
-  BarChart3,
   ChevronLeft,
   ChevronRight,
   Command,
@@ -16,7 +15,6 @@ import {
   FolderKanban,
   LayoutDashboard,
   LogOut,
-  Megaphone,
   Menu,
   MessageSquare,
   Plus,
@@ -44,7 +42,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
-type CountKey = "projects" | "creatives" | "funnels" | "campaigns" | "leads";
+type CountKey = "projects" | "creatives" | "funnels" | "leads";
 
 interface NavItem {
   href: string;
@@ -64,7 +62,6 @@ interface FeatureCounts {
   projects: number;
   creatives: number;
   funnels: number;
-  campaigns: number;
   leads: number;
 }
 
@@ -95,14 +92,12 @@ const baseSections: NavSectionConfig[] = [
       { href: "/projects", label: "Projects", icon: FolderKanban, countKey: "projects", keywords: ["brands"] },
       { href: "/creatives", label: "Creatives", icon: Sparkles, countKey: "creatives", keywords: ["ads", "design"] },
       { href: "/funnels", label: "Landing Pages", icon: FileText, countKey: "funnels", keywords: ["pages", "website"] },
-      { href: "/campaigns", label: "Campaigns", icon: Megaphone, countKey: "campaigns", keywords: ["marketing"] },
     ],
   },
   {
     label: "Manage",
     items: [
       { href: "/leads", label: "CRM", icon: Users, countKey: "leads", keywords: ["contacts", "leads"] },
-      { href: "/analytics", label: "Analytics", icon: BarChart3, keywords: ["reports", "metrics"] },
       { href: "/settings", label: "Settings", icon: Settings, keywords: ["account", "preferences"] },
     ],
   },
@@ -112,7 +107,6 @@ const defaultCounts: FeatureCounts = {
   projects: 0,
   creatives: 0,
   funnels: 0,
-  campaigns: 0,
   leads: 0,
 };
 
@@ -173,7 +167,6 @@ export function Sidebar() {
           projectsCountRes,
           creativesCountRes,
           funnelsCountRes,
-          campaignsCountRes,
           leadsCountRes,
         ] = await Promise.all([
           supabase
@@ -184,7 +177,6 @@ export function Sidebar() {
           supabase.from("projects").select("id", { count: "exact", head: true }),
           supabase.from("ad_creatives").select("id", { count: "exact", head: true }),
           supabase.from("landing_pages").select("id", { count: "exact", head: true }),
-          supabase.from("campaigns").select("id", { count: "exact", head: true }),
           supabase.from("leads").select("id", { count: "exact", head: true }),
         ]);
 
@@ -198,7 +190,6 @@ export function Sidebar() {
           projects: projectsCountRes.count || 0,
           creatives: creativesCountRes.count || 0,
           funnels: funnelsCountRes.count || 0,
-          campaigns: campaignsCountRes.count || 0,
           leads: leadsCountRes.count || 0,
         });
       } catch (error) {
@@ -221,7 +212,6 @@ export function Sidebar() {
       .on("postgres_changes", { event: "*", schema: "public", table: "projects" }, () => void loadSidebarData())
       .on("postgres_changes", { event: "*", schema: "public", table: "ad_creatives" }, () => void loadSidebarData())
       .on("postgres_changes", { event: "*", schema: "public", table: "landing_pages" }, () => void loadSidebarData())
-      .on("postgres_changes", { event: "*", schema: "public", table: "campaigns" }, () => void loadSidebarData())
       .on("postgres_changes", { event: "*", schema: "public", table: "leads" }, () => void loadSidebarData())
       .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, () => void loadSidebarData())
       .subscribe();

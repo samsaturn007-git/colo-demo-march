@@ -16,7 +16,6 @@ import { useDropzone } from "react-dropzone";
 import {
   FileText,
   Sparkles,
-  Megaphone,
   Check,
   ArrowRight,
   FolderOpen,
@@ -33,7 +32,6 @@ import {
   Pencil,
   Upload,
   Loader2,
-  BarChart3,
   Trash2,
 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -169,7 +167,7 @@ function QuickActionCard({
   icon: React.ComponentType<{ className?: string }>;
   title: string;
   description: string;
-  color: "pink" | "violet" | "orange";
+  color: "pink" | "violet" | "teal";
 }) {
   const colorMap = {
     pink: {
@@ -186,12 +184,12 @@ function QuickActionCard({
       hover: "hover:border-violet-200 dark:hover:border-violet-500/30",
       chevron: "group-hover:text-violet-500 dark:group-hover:text-violet-400",
     },
-    orange: {
-      bg: "bg-orange-100 dark:bg-orange-500/15",
-      blob: "bg-orange-50 dark:bg-orange-500/[0.04]",
-      text: "text-orange-600 dark:text-orange-400",
-      hover: "hover:border-orange-200 dark:hover:border-orange-500/30",
-      chevron: "group-hover:text-orange-500 dark:group-hover:text-orange-400",
+    teal: {
+      bg: "bg-teal-100 dark:bg-teal-500/15",
+      blob: "bg-teal-50 dark:bg-teal-500/[0.04]",
+      text: "text-teal-600 dark:text-teal-400",
+      hover: "hover:border-teal-200 dark:hover:border-teal-500/30",
+      chevron: "group-hover:text-teal-500 dark:group-hover:text-teal-400",
     },
   };
 
@@ -227,7 +225,7 @@ export default function ProjectDetailPage() {
   const [editingBrand, setEditingBrand] = useState(false);
   const [editBrand, setEditBrand] = useState<BrandData | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [projectStats, setProjectStats] = useState({ pages: 0, creatives: 0, leads: 0, campaigns: 0 });
+  const [projectStats, setProjectStats] = useState({ pages: 0, creatives: 0, leads: 0 });
   const supabase = createClient();
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
@@ -248,17 +246,15 @@ export default function ProjectDetailPage() {
         toast.error(error.message);
       } else {
         setProject(data);
-        const [pagesRes, creativesRes, leadsRes, campaignsRes] = await Promise.all([
+        const [pagesRes, creativesRes, leadsRes] = await Promise.all([
           supabase.from("landing_pages").select("id", { count: "exact", head: true }).eq("project_id", id),
           supabase.from("ad_creatives").select("id", { count: "exact", head: true }).eq("project_id", id),
           supabase.from("leads").select("id", { count: "exact", head: true }).eq("project_id", id),
-          supabase.from("campaigns").select("id", { count: "exact", head: true }).eq("project_id", id),
         ]);
         setProjectStats({
           pages: pagesRes.count || 0,
           creatives: creativesRes.count || 0,
           leads: leadsRes.count || 0,
-          campaigns: campaignsRes.count || 0,
         });
       }
       setLoading(false);
@@ -357,7 +353,6 @@ export default function ProjectDetailPage() {
       supabase.from("leads").delete().eq("project_id", project.id),
       supabase.from("ad_creatives").delete().eq("project_id", project.id),
       supabase.from("landing_pages").delete().eq("project_id", project.id),
-      supabase.from("campaigns").delete().eq("project_id", project.id),
     ]);
 
     const { error } = await supabase.from("projects").delete().eq("id", project.id);
@@ -423,7 +418,15 @@ export default function ProjectDetailPage() {
       <motion.div variants={itemVariants} className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 relative">
         <div className="absolute -left-20 -top-20 w-64 h-64 bg-pink-200/20 rounded-full blur-3xl pointer-events-none -z-10 dark:bg-pink-500/[0.06]" />
 
-        <div>
+        <div className="flex items-start gap-5">
+          {(project.logo_url || project.brand_data?.logo_url) && (
+            <Link href={`/projects/${project.id}/logo`} className="shrink-0 group">
+              <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl overflow-hidden border-2 border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-lg group-hover:border-pink-300 dark:group-hover:border-pink-500/40 transition-colors">
+                <Image src={(project.logo_url || project.brand_data?.logo_url)!} alt={`${project.name} logo`} width={80} height={80} className="object-contain w-full h-full" />
+              </div>
+            </Link>
+          )}
+          <div>
           <h1 className="text-4xl md:text-5xl font-semibold text-slate-900 dark:text-slate-50 font-[family-name:var(--font-playfair)] tracking-tight mb-3">
             {project.name.split(" ").map((word, i) =>
               i === 0 ? (
@@ -448,6 +451,7 @@ export default function ProjectDetailPage() {
               )}
             </div>
           )}
+          </div>
         </div>
 
         <div className="flex gap-3">
@@ -468,24 +472,16 @@ export default function ProjectDetailPage() {
               </Button>
             </Link>
           </motion.div>
-          <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
-            <Link href={`/campaigns?project=${project.id}`}>
-              <Button className="rounded-xl bg-gradient-to-r from-pink-500 to-pink-600 hover:from-pink-600 hover:to-pink-700 text-white shadow-lg shadow-pink-500/25 font-semibold transition-all border-0 h-11">
-                Launch Campaign <ArrowRight className="w-4 h-4 ml-2" />
-              </Button>
-            </Link>
-          </motion.div>
         </div>
       </motion.div>
 
       {/* Project Stats */}
-      <motion.div variants={itemVariants} className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+      <motion.div variants={itemVariants} className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-8">
         {[
           { label: "Landing Pages", value: projectStats.pages, icon: FileText, color: "pink" },
           { label: "Ad Creatives", value: projectStats.creatives, icon: Sparkles, color: "violet" },
           { label: "Leads", value: projectStats.leads, icon: Users, color: "emerald" },
-          { label: "Campaigns", value: projectStats.campaigns, icon: Megaphone, color: "orange" },
-        ].map((stat) => (
+].map((stat) => (
           <div
             key={stat.label}
             className="bg-white dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl p-5 border border-slate-100 dark:border-slate-800/80 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)]"
@@ -502,7 +498,14 @@ export default function ProjectDetailPage() {
       </motion.div>
 
       {/* Quick Action Bento */}
-      <motion.div variants={itemVariants} className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
+      <motion.div variants={itemVariants} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 mb-8">
+        <QuickActionCard
+          href={`/projects/${project.id}/logo`}
+          icon={Palette}
+          title="Logo Maker"
+          description="AI-powered logo design"
+          color="teal"
+        />
         <QuickActionCard
           href={`/funnels?project=${project.id}`}
           icon={FileText}
@@ -516,13 +519,6 @@ export default function ProjectDetailPage() {
           title="Ad Creatives"
           description="Generate visual assets"
           color="violet"
-        />
-        <QuickActionCard
-          href={`/campaigns?project=${project.id}`}
-          icon={Megaphone}
-          title="Campaigns"
-          description="Publish and track"
-          color="orange"
         />
       </motion.div>
 

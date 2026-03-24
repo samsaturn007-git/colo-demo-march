@@ -226,8 +226,6 @@ export default function ChatPage() {
     const routes: Record<string, string> = {
       landing_page: `/funnels?project=${project.id}`,
       ad_creative: `/creatives?project=${project.id}`,
-      campaign: `/campaigns?project=${project.id}`,
-      icp: `/campaigns?project=${project.id}&tab=audience`,
     };
 
     setTimeout(() => {

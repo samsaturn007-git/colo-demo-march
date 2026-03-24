@@ -20,7 +20,7 @@ import {
   FolderKanban,
   MessageSquare,
   ExternalLink,
-  Megaphone,
+
   Search,
   Zap,
   BarChart3,
@@ -34,7 +34,7 @@ interface DashboardStats {
   landingPages: number;
   creatives: number;
   leads: number;
-  campaigns: number;
+
 }
 
 interface RecentProject {
@@ -146,8 +146,8 @@ function DashboardSkeleton() {
       </div>
 
       {/* Stat cards skeleton */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
-        {[...Array(5)].map((_, i) => (
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        {[...Array(4)].map((_, i) => (
           <SkeletonPulse key={i} className="h-32 rounded-2xl" />
         ))}
       </div>
@@ -178,7 +178,7 @@ const quickNavItems = [
   { label: "Projects", href: "/projects", icon: FolderKanban, color: "pink" },
   { label: "Creatives", href: "/creatives", icon: Sparkles, color: "violet" },
   { label: "Pages", href: "/funnels", icon: FileText, color: "emerald" },
-  { label: "Campaigns", href: "/campaigns", icon: Megaphone, color: "blue" },
+
   { label: "AI Chat", href: "/chat", icon: MessageSquare, color: "violet" },
   { label: "CRM", href: "/leads", icon: Users, color: "amber" },
   { label: "Analytics", href: "/analytics", icon: BarChart3, color: "emerald" },
@@ -192,7 +192,7 @@ export default function DashboardPage() {
     landingPages: 0,
     creatives: 0,
     leads: 0,
-    campaigns: 0,
+
   });
   const [recentProjects, setRecentProjects] = useState<RecentProject[]>([]);
   const [recentLeads, setRecentLeads] = useState<RecentLead[]>([]);
@@ -248,7 +248,6 @@ export default function DashboardPage() {
           pagesCountRes,
           creativesCountRes,
           leadsCountRes,
-          campaignsCountRes,
           recentProjectsRes,
           recentPagesRes,
           recentLeadsRes,
@@ -257,7 +256,6 @@ export default function DashboardPage() {
           supabase.from("landing_pages").select("id", { count: "exact", head: true }),
           supabase.from("ad_creatives").select("id", { count: "exact", head: true }),
           supabase.from("leads").select("id", { count: "exact", head: true }),
-          supabase.from("campaigns").select("id", { count: "exact", head: true }),
           supabase.from("projects").select("id, name, created_at, brand_data, uploaded_images").order("created_at", { ascending: false }).limit(4),
           supabase.from("landing_pages").select("id, title, slug, status, created_at").order("created_at", { ascending: false }).limit(6),
           supabase.from("leads").select("id, name, email, created_at").order("created_at", { ascending: false }).limit(8),
@@ -268,7 +266,6 @@ export default function DashboardPage() {
           landingPages: pagesCountRes.count || 0,
           creatives: creativesCountRes.count || 0,
           leads: leadsCountRes.count || 0,
-          campaigns: campaignsCountRes.count || 0,
         });
 
         setRecentProjects((recentProjectsRes.data || []) as RecentProject[]);
@@ -366,17 +363,6 @@ export default function DashboardPage() {
       ring: "ring-amber-500/20",
       href: "/leads",
       border: "hover:border-amber-200 dark:hover:border-amber-500/30",
-    },
-    {
-      title: "Campaigns",
-      value: stats.campaigns,
-      icon: Megaphone,
-      color: "text-blue-500",
-      bg: "bg-blue-500/10",
-      glow: "group-hover:shadow-[0_0_30px_-5px_rgba(59,130,246,0.25)]",
-      ring: "ring-blue-500/20",
-      href: "/campaigns",
-      border: "hover:border-blue-200 dark:hover:border-blue-500/30",
     },
   ];
 
@@ -504,7 +490,7 @@ export default function DashboardPage() {
       </motion.div>
 
       {/* Stat Cards — 5 columns */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
         {statCards.map((stat, i) => (
           <Link key={i} href={stat.href}>
             <motion.div
@@ -554,7 +540,7 @@ export default function DashboardPage() {
           <div className="hidden md:flex items-center gap-2 text-xs text-slate-400">
             <Layers className="w-3.5 h-3.5" />
             <span>
-              {stats.projects + stats.landingPages + stats.creatives + stats.leads + stats.campaigns}{" "}
+              {stats.projects + stats.landingPages + stats.creatives + stats.leads}{" "}
               total assets
             </span>
           </div>
@@ -591,8 +577,7 @@ export default function DashboardPage() {
               </h3>
               <p className="text-slate-300 text-sm max-w-md leading-relaxed">
                 Upload your product images and let our AI architect analyze your
-                brand, generate stunning landing pages, ad creatives, and
-                high-converting campaigns.
+                brand, generate stunning landing pages and ad creatives.
               </p>
             </div>
           </motion.div>
@@ -738,7 +723,7 @@ export default function DashboardPage() {
                   No activity yet
                 </p>
                 <p className="text-slate-400 dark:text-slate-500 text-sm mt-1.5 max-w-[240px] mx-auto leading-relaxed">
-                  Start a project and your landing pages, leads, and campaigns
+                  Start a project and your landing pages and leads
                   will appear here.
                 </p>
                 <Link href="/projects/new" className="inline-block mt-5">

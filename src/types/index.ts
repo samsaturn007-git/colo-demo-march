@@ -19,6 +19,7 @@ export interface BrandData {
   usps: string[];
   product_features: string[];
   mood: string;
+  logo_url?: string;
 }
 
 export interface Project {
@@ -28,7 +29,29 @@ export interface Project {
   brand_data: BrandData | null;
   uploaded_images: string[];
   chat_context: ChatMessage[];
+  logo_url?: string | null;
   created_at: string;
+}
+
+export interface LogoTemplate {
+  id: string;
+  name: string;
+  layout: "wordmark" | "monogram" | "icon-left" | "icon-top" | "seal" | "emblem";
+  icon: string;
+  fontFamily: string;
+  fontWeight: number;
+  fontSize: number;
+  letterSpacing: number;
+  iconSize: number;
+  borderRadius: number;
+  padding: number;
+  backgroundColor: string;
+  textColor: string;
+  iconColor: string;
+  borderColor: string;
+  borderWidth: number;
+  tagline?: string;
+  taglineFontSize?: number;
 }
 
 export interface ChatMessage {
@@ -105,7 +128,7 @@ export interface CreativePreview {
 
 export type PerspectiveType = "strategist" | "customer" | "critic";
 
-export type HandoffType = "landing_page" | "ad_creative" | "campaign" | "icp";
+export type HandoffType = "landing_page" | "ad_creative";
 
 export interface HandoffSignal {
   type: HandoffType;
@@ -149,40 +172,6 @@ export interface AdCreative {
   impressions: number;
   clicks: number;
   conversions: number;
-  created_at: string;
-}
-
-export interface Campaign {
-  id: string;
-  project_id: string;
-  name: string;
-  platform: string;
-  objective: "traffic" | "leads" | "awareness";
-  target_audience: {
-    age_range: string;
-    gender: string;
-    interests: string[];
-    locations: string[];
-    description: string;
-  };
-  budget: number;
-  bid_strategy: "cpc" | "cpm" | "cpa";
-  start_date: string | null;
-  end_date: string | null;
-  creatives: string[];
-  landing_page_id: string | null;
-  status: "draft" | "active" | "paused";
-  impressions: number;
-  clicks: number;
-  leads_count: number;
-  ctr: number;
-  cpc: number;
-  cpm: number;
-  cpl: number;
-  roas: number;
-  quality_score: number;
-  daily_budget: number;
-  spend: number;
   created_at: string;
 }
 

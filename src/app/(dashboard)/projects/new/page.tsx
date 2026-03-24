@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { ImageUploader } from "@/components/projects/image-uploader";
@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence, Variants } from "framer-motion";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Loader2,
   ArrowRight,
@@ -21,13 +22,59 @@ import {
   MessageSquare,
   Eye,
   Palette,
-  Copy,
+  Pencil,
+  Plus,
+  X,
+  RotateCcw,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import type { ChatMessage, BrandData } from "@/types";
+import type { ChatMessage, BrandCanvas, BrandData, PerspectiveType } from "@/types";
 import { useModelPreference } from "@/lib/hooks/useModelPreference";
+import { PersonaToggle } from "@/components/chat";
 
 type Step = "upload" | "chat" | "review";
+
+/* ------------------------------------------------------------------ */
+/*  localStorage draft helpers                                         */
+/* ------------------------------------------------------------------ */
+const DRAFT_KEY = "equator_project_draft";
+
+interface ProjectDraft {
+  step: Step;
+  uploadedUrls: string[];
+  imageAnalysis: Record<string, unknown> | null;
+  chatMessages: ChatMessage[];
+  brandData: BrandData | null;
+  projectName: string;
+  perspective?: PerspectiveType;
+  savedAt: number;
+}
+
+function saveDraft(draft: ProjectDraft) {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  } catch { /* storage full – ignore */ }
+}
+
+function loadDraft(): ProjectDraft | null {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const draft = JSON.parse(raw) as ProjectDraft;
+    // Expire drafts older than 7 days
+    if (Date.now() - draft.savedAt > 7 * 24 * 60 * 60 * 1000) {
+      localStorage.removeItem(DRAFT_KEY);
+      return null;
+    }
+    return draft;
+  } catch {
+    return null;
+  }
+}
+
+function clearDraft() {
+  localStorage.removeItem(DRAFT_KEY);
+}
 
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
@@ -54,6 +101,38 @@ const steps = [
   { key: "review" as const, label: "Review & Save", icon: Eye },
 ];
 
+const perspectiveContent: Record<
+  PerspectiveType,
+  {
+    eyebrow: string;
+    title: string;
+    description: string;
+    bestFor: string;
+  }
+> = {
+  strategist: {
+    eyebrow: "Strategy-first",
+    title: "Shape the market position",
+    description:
+      "This lens helps turn the visual cues into positioning, audience clarity, and a sharper marketing angle.",
+    bestFor: "Choosing the offer, audience, promise, and tone you want to lead with.",
+  },
+  customer: {
+    eyebrow: "Buyer reaction",
+    title: "Hear it like a customer",
+    description:
+      "This lens reacts like the target buyer, calling out what feels desirable, confusing, or conversion-worthy.",
+    bestFor: "Testing emotional pull, trust, objections, and what would make someone buy.",
+  },
+  critic: {
+    eyebrow: "Pressure test",
+    title: "Stress-test the story",
+    description:
+      "This lens is more demanding. It will challenge vague claims, weak proof, and fuzzy differentiation before you lock things in.",
+    bestFor: "Finding positioning gaps early so the final brand profile is sharper and more defensible.",
+  },
+};
+
 function isStepComplete(stepKey: Step, currentStep: Step): boolean {
   const order = ["upload", "chat", "review"];
   return order.indexOf(stepKey) < order.indexOf(currentStep);
@@ -68,9 +147,114 @@ export default function NewProjectPage() {
   const [brandData, setBrandData] = useState<BrandData | null>(null);
   const [projectName, setProjectName] = useState("");
   const [loading, setLoading] = useState(false);
+  const [editingField, setEditingField] = useState<string | null>(null);
+  const [newUsp, setNewUsp] = useState("");
+  const [newColor, setNewColor] = useState("#000000");
+  const [hasDraft, setHasDraft] = useState(false);
+  const [perspective, setPerspective] = useState<PerspectiveType>("strategist");
   const router = useRouter();
   const supabase = createClient();
   const { model } = useModelPreference();
+  const userReplyCount = chatMessages.filter((message) => message.role === "user").length;
+  const aggregatedCanvas = chatMessages.reduce<BrandCanvas>(
+    (acc, message) => {
+      if (!message.metadata?.brandCanvas) {
+        return acc;
+      }
+
+      const canvas = message.metadata.brandCanvas;
+      return {
+        archetype: canvas.archetype || acc.archetype,
+        emotionalHook: canvas.emotionalHook || acc.emotionalHook,
+        originStory: canvas.originStory || acc.originStory,
+        valueProposition: canvas.valueProposition || acc.valueProposition,
+        brandVoice: canvas.brandVoice || acc.brandVoice,
+        targetAudience: canvas.targetAudience || acc.targetAudience,
+        visualDirection: canvas.visualDirection || acc.visualDirection,
+      };
+    },
+    {
+      archetype: undefined,
+      emotionalHook: undefined,
+      originStory: undefined,
+      valueProposition: undefined,
+      brandVoice: undefined,
+      targetAudience: undefined,
+      visualDirection: undefined,
+    }
+  );
+  const canvasFilledCount = Object.values(aggregatedCanvas).filter(Boolean).length;
+  const activePerspective = perspectiveContent[perspective];
+
+  // --- Auto-save draft on state changes ---
+  useEffect(() => {
+    if (step === "upload" && uploadedUrls.length === 0) return; // nothing to save yet
+    saveDraft({
+      step,
+      uploadedUrls,
+      imageAnalysis,
+      chatMessages,
+      brandData,
+      projectName,
+      perspective,
+      savedAt: Date.now(),
+    });
+  }, [step, uploadedUrls, imageAnalysis, chatMessages, brandData, projectName, perspective]);
+
+  // --- Restore draft on mount ---
+  useEffect(() => {
+    const draft = loadDraft();
+    if (draft && (draft.uploadedUrls.length > 0 || draft.chatMessages.length > 0)) {
+      setHasDraft(true);
+    }
+  }, []);
+
+  function restoreDraft() {
+    const draft = loadDraft();
+    if (!draft) return;
+    setStep(draft.step);
+    setUploadedUrls(draft.uploadedUrls);
+    setImageAnalysis(draft.imageAnalysis);
+    setChatMessages(draft.chatMessages);
+    setBrandData(draft.brandData);
+    setProjectName(draft.projectName);
+    setPerspective(draft.perspective ?? "strategist");
+    setHasDraft(false);
+    toast.success("Draft restored!");
+  }
+
+  function dismissDraft() {
+    clearDraft();
+    setHasDraft(false);
+  }
+
+  // --- Brand data inline edit helpers ---
+  function updateBrandField(field: keyof BrandData, value: string | string[]) {
+    if (!brandData) return;
+    setBrandData({ ...brandData, [field]: value });
+  }
+
+  function removeUsp(index: number) {
+    if (!brandData) return;
+    setBrandData({ ...brandData, usps: brandData.usps.filter((_, i) => i !== index) });
+  }
+
+  function addUsp() {
+    if (!brandData || !newUsp.trim()) return;
+    setBrandData({ ...brandData, usps: [...brandData.usps, newUsp.trim()] });
+    setNewUsp("");
+  }
+
+  function removeColor(index: number) {
+    if (!brandData) return;
+    setBrandData({ ...brandData, colors: brandData.colors.filter((_, i) => i !== index) });
+  }
+
+  function addColor() {
+    if (!brandData) return;
+    if (brandData.colors.includes(newColor)) return;
+    setBrandData({ ...brandData, colors: [...brandData.colors, newColor] });
+  }
 
   async function handleUploadAndAnalyze() {
     if (images.length === 0) {
@@ -183,6 +367,7 @@ export default function NewProjectPage() {
         return;
       }
 
+      clearDraft();
       toast.success("Project created!");
       router.push(`/projects/${data.id}`);
     } catch (error) {
@@ -226,6 +411,30 @@ export default function NewProjectPage() {
           Upload product images, chat with AI, and intelligently build your brand profile.
         </p>
       </motion.div>
+
+      {/* Draft restoration banner */}
+      {hasDraft && step === "upload" && (
+        <motion.div
+          variants={itemVariants}
+          className="mb-6 flex items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 p-4"
+        >
+          <div className="flex items-center gap-3">
+            <RotateCcw className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+            <div>
+              <p className="text-sm font-semibold text-amber-800 dark:text-amber-200">You have an unsaved draft</p>
+              <p className="text-xs text-amber-600 dark:text-amber-400">Pick up where you left off?</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="sm" onClick={dismissDraft} className="text-amber-600 hover:text-amber-800 hover:bg-amber-100 dark:text-amber-400">
+              Discard
+            </Button>
+            <Button size="sm" onClick={restoreDraft} className="bg-amber-500 hover:bg-amber-600 text-white border-0">
+              Restore Draft
+            </Button>
+          </div>
+        </motion.div>
+      )}
 
       {/* Step Indicator */}
       <motion.div variants={itemVariants} className="flex items-center justify-center gap-2 md:gap-3 mb-12 relative z-10">
@@ -335,102 +544,97 @@ export default function NewProjectPage() {
               initial="enter"
               animate="center"
               exit="exit"
-              className="space-y-5 relative z-10"
+              className="relative z-10"
             >
-              {/* Image analysis summary */}
-              {imageAnalysis && (
-                <div className="bg-white dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-100 dark:border-slate-800/80 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] p-6">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-pink-500 to-violet-500 flex items-center justify-center shadow-sm">
-                      <Sparkles className="w-5 h-5 text-white" />
-                    </div>
-                    <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-100">Visual Analysis</h3>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
+              {/* Compact top bar: perspective toggle + visual analysis badges */}
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white/90 px-5 py-3.5 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-900/80">
+                <div className="flex items-center gap-3">
+                  <PersonaToggle
+                    active={perspective}
+                    onChange={setPerspective}
+                    disabled={loading}
+                  />
+                  <span className="hidden text-xs text-slate-400 sm:inline">
+                    {activePerspective.description}
+                  </span>
+                </div>
+
+                {imageAnalysis && (
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {Boolean((imageAnalysis as Record<string, unknown>).product_type) && (
-                      <Badge className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 border-none shadow-none px-3 py-1 text-xs rounded-lg">
+                      <Badge className="rounded-full border-none bg-slate-100 px-2.5 py-0.5 text-[11px] text-slate-600 shadow-none dark:bg-slate-800 dark:text-slate-300">
                         {String((imageAnalysis as Record<string, unknown>).product_type)}
                       </Badge>
                     )}
                     {Boolean((imageAnalysis as Record<string, unknown>).visual_style) && (
-                      <Badge className="bg-violet-50 dark:bg-violet-500/15 text-violet-600 dark:text-violet-400 hover:bg-violet-100 border-none shadow-none px-3 py-1 text-xs rounded-lg">
+                      <Badge className="rounded-full border-none bg-violet-50 px-2.5 py-0.5 text-[11px] text-violet-600 shadow-none dark:bg-violet-500/15 dark:text-violet-400">
                         {String((imageAnalysis as Record<string, unknown>).visual_style)}
                       </Badge>
                     )}
                     {Boolean((imageAnalysis as Record<string, unknown>).mood) && (
-                      <Badge className="bg-pink-50 dark:bg-pink-500/15 text-pink-600 dark:text-pink-400 hover:bg-pink-100 border-none shadow-none px-3 py-1 text-xs rounded-lg">
+                      <Badge className="rounded-full border-none bg-pink-50 px-2.5 py-0.5 text-[11px] text-pink-600 shadow-none dark:bg-pink-500/15 dark:text-pink-400">
                         {String((imageAnalysis as Record<string, unknown>).mood)}
-                      </Badge>
-                    )}
-                    {Boolean((imageAnalysis as Record<string, unknown>).quality_level) && (
-                      <Badge className="bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 border-none shadow-none px-3 py-1 text-xs rounded-lg">
-                        {String((imageAnalysis as Record<string, unknown>).quality_level)}
                       </Badge>
                     )}
                     {Array.isArray((imageAnalysis as Record<string, unknown>).dominant_colors) &&
                       ((imageAnalysis as Record<string, unknown>).dominant_colors as string[]).map((color: string) => (
                         <div
                           key={color}
-                          className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700/50 shadow-sm"
+                          className="h-5 w-5 rounded-full border border-slate-200 shadow-sm dark:border-slate-700/50"
                           style={{ backgroundColor: color }}
                           title={color}
                         />
                       ))}
                   </div>
-                </div>
-              )}
-
-              {/* Chat */}
-              <div className="bg-white dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-100 dark:border-slate-800/80 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] overflow-hidden">
-                <div className="p-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/30">
-                  <div className="flex items-center gap-3">
-                    <div className="p-1.5 bg-violet-100 dark:bg-violet-500/15 rounded-lg">
-                      <MessageSquare className="w-4 h-4 text-violet-600 dark:text-violet-400" />
-                    </div>
-                    <div>
-                      <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100 font-[family-name:var(--font-playfair)] italic">Brand Context</h2>
-                      <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">Chat with AI to refine your brand&apos;s voice and goals.</p>
-                    </div>
-                  </div>
-                </div>
-                <div className="p-6">
-                  <BrandChat
-                    messages={chatMessages}
-                    onMessagesChange={setChatMessages}
-                    imageAnalysis={imageAnalysis}
-                    brandData={null}
-                  />
-                </div>
+                )}
               </div>
 
-              <div className="flex justify-between items-center mt-8">
-                <Button
-                  variant="ghost"
-                  onClick={() => setStep("upload")}
-                  className="text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl px-6"
-                >
-                  <ArrowLeft className="w-4 h-4 mr-2" />
-                  Back
-                </Button>
-                <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
+              {/* Chat — full width, centered, hero element */}
+              <BrandChat
+                messages={chatMessages}
+                onMessagesChange={setChatMessages}
+                imageAnalysis={imageAnalysis}
+                brandData={null}
+                perspective={perspective}
+              />
+
+              {/* Bottom action bar */}
+              <div className="mt-4 flex items-center justify-between rounded-2xl border border-slate-100 bg-white/90 px-5 py-3.5 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-900/80">
+                <div className="flex items-center gap-4">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setStep("upload")}
+                    className="rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                  >
+                    <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                    Images
+                  </Button>
+                  <div className="hidden items-center gap-3 text-xs text-slate-400 sm:flex">
+                    <span>{userReplyCount} replies</span>
+                    <span className="text-slate-200 dark:text-slate-700">|</span>
+                    <span>{canvasFilledCount}/7 brand signals</span>
+                  </div>
+                </div>
+                <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
                   <Button
                     onClick={handleFinalizeBrand}
-                    disabled={chatMessages.length < 4 || loading}
-                    className="rounded-xl bg-gradient-to-r from-pink-500 to-pink-600 hover:from-pink-600 hover:to-pink-700 text-white shadow-lg shadow-pink-500/25 font-semibold px-8 h-12 transition-all border-0"
+                    disabled={userReplyCount < 2 || loading}
+                    className="h-10 rounded-xl border-0 bg-gradient-to-r from-pink-500 to-pink-600 px-6 text-sm font-semibold text-white shadow-lg shadow-pink-500/25 transition-all hover:from-pink-600 hover:to-pink-700"
                   >
                     {loading ? (
                       <>
-                        <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                         Building Profile...
-                      </>
-                    ) : (
-                      <>
-                        Finalize Brand Profile
-                        <ArrowRight className="w-5 h-5 ml-2" />
-                      </>
-                    )}
-                  </Button>
-                </motion.div>
+                            </>
+                          ) : (
+                            <>
+                              Finalize Brand Profile
+                              <ArrowRight className="ml-1.5 h-4 w-4" />
+                            </>
+                          )}
+                        </Button>
+                      </motion.div>
               </div>
             </motion.div>
           )}
@@ -470,32 +674,137 @@ export default function NewProjectPage() {
                   </div>
 
                   <div className="grid gap-5 md:grid-cols-2 bg-slate-50/80 dark:bg-slate-800/20 p-6 rounded-2xl border border-slate-100/80 dark:border-slate-800/50">
+                    {/* Industry - editable */}
                     <div>
                       <Label className="text-[11px] font-bold tracking-widest uppercase text-slate-400">Industry</Label>
-                      <p className="font-semibold text-slate-800 dark:text-slate-100 mt-1.5">{brandData.industry}</p>
+                      {editingField === "industry" ? (
+                        <div className="flex items-center gap-2 mt-1.5">
+                          <Input
+                            value={brandData.industry}
+                            onChange={(e) => updateBrandField("industry", e.target.value)}
+                            className="h-9 rounded-lg text-sm"
+                            autoFocus
+                            onKeyDown={(e) => e.key === "Enter" && setEditingField(null)}
+                          />
+                          <Button size="sm" variant="ghost" onClick={() => setEditingField(null)} className="h-8 w-8 p-0">
+                            <Check className="w-3.5 h-3.5 text-emerald-500" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <button onClick={() => setEditingField("industry")} className="flex items-center gap-2 mt-1.5 group text-left w-full">
+                          <p className="font-semibold text-slate-800 dark:text-slate-100">{brandData.industry}</p>
+                          <Pencil className="w-3 h-3 text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity" />
+                        </button>
+                      )}
                     </div>
+
+                    {/* Tone - editable */}
                     <div>
                       <Label className="text-[11px] font-bold tracking-widest uppercase text-slate-400">Tone</Label>
-                      <p className="font-semibold text-slate-800 dark:text-slate-100 mt-1.5">{brandData.tone}</p>
+                      {editingField === "tone" ? (
+                        <div className="flex items-center gap-2 mt-1.5">
+                          <Input
+                            value={brandData.tone}
+                            onChange={(e) => updateBrandField("tone", e.target.value)}
+                            className="h-9 rounded-lg text-sm"
+                            autoFocus
+                            onKeyDown={(e) => e.key === "Enter" && setEditingField(null)}
+                          />
+                          <Button size="sm" variant="ghost" onClick={() => setEditingField(null)} className="h-8 w-8 p-0">
+                            <Check className="w-3.5 h-3.5 text-emerald-500" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <button onClick={() => setEditingField("tone")} className="flex items-center gap-2 mt-1.5 group text-left w-full">
+                          <p className="font-semibold text-slate-800 dark:text-slate-100">{brandData.tone}</p>
+                          <Pencil className="w-3 h-3 text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity" />
+                        </button>
+                      )}
                     </div>
+
+                    {/* Target Audience - editable */}
                     <div>
                       <Label className="text-[11px] font-bold tracking-widest uppercase text-slate-400">Target Audience</Label>
-                      <p className="font-semibold text-slate-800 dark:text-slate-100 mt-1.5">{brandData.target_audience}</p>
+                      {editingField === "target_audience" ? (
+                        <div className="flex items-center gap-2 mt-1.5">
+                          <Input
+                            value={brandData.target_audience}
+                            onChange={(e) => updateBrandField("target_audience", e.target.value)}
+                            className="h-9 rounded-lg text-sm"
+                            autoFocus
+                            onKeyDown={(e) => e.key === "Enter" && setEditingField(null)}
+                          />
+                          <Button size="sm" variant="ghost" onClick={() => setEditingField(null)} className="h-8 w-8 p-0">
+                            <Check className="w-3.5 h-3.5 text-emerald-500" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <button onClick={() => setEditingField("target_audience")} className="flex items-center gap-2 mt-1.5 group text-left w-full">
+                          <p className="font-semibold text-slate-800 dark:text-slate-100">{brandData.target_audience}</p>
+                          <Pencil className="w-3 h-3 text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity" />
+                        </button>
+                      )}
                     </div>
+
+                    {/* Mood - editable */}
                     <div>
                       <Label className="text-[11px] font-bold tracking-widest uppercase text-slate-400">Mood</Label>
-                      <p className="font-semibold text-slate-800 dark:text-slate-100 mt-1.5">{brandData.mood}</p>
+                      {editingField === "mood" ? (
+                        <div className="flex items-center gap-2 mt-1.5">
+                          <Input
+                            value={brandData.mood}
+                            onChange={(e) => updateBrandField("mood", e.target.value)}
+                            className="h-9 rounded-lg text-sm"
+                            autoFocus
+                            onKeyDown={(e) => e.key === "Enter" && setEditingField(null)}
+                          />
+                          <Button size="sm" variant="ghost" onClick={() => setEditingField(null)} className="h-8 w-8 p-0">
+                            <Check className="w-3.5 h-3.5 text-emerald-500" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <button onClick={() => setEditingField("mood")} className="flex items-center gap-2 mt-1.5 group text-left w-full">
+                          <p className="font-semibold text-slate-800 dark:text-slate-100">{brandData.mood}</p>
+                          <Pencil className="w-3 h-3 text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity" />
+                        </button>
+                      )}
                     </div>
                   </div>
 
+                  {/* Description - editable */}
                   <div>
-                    <Label className="text-[11px] font-bold tracking-widest uppercase text-slate-400">Description</Label>
-                    <p className="mt-2 text-slate-600 dark:text-slate-300 leading-relaxed text-sm bg-slate-50/80 dark:bg-slate-800/30 p-5 rounded-xl border border-slate-100/80 dark:border-slate-800/50">
-                      {brandData.product_description}
-                    </p>
+                    <div className="flex items-center justify-between">
+                      <Label className="text-[11px] font-bold tracking-widest uppercase text-slate-400">Description</Label>
+                      {editingField !== "product_description" && (
+                        <button onClick={() => setEditingField("product_description")} className="text-slate-400 hover:text-pink-500 transition-colors">
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                    {editingField === "product_description" ? (
+                      <div className="mt-2">
+                        <Textarea
+                          value={brandData.product_description}
+                          onChange={(e) => updateBrandField("product_description", e.target.value)}
+                          className="min-h-[100px] rounded-xl text-sm"
+                          autoFocus
+                        />
+                        <div className="flex justify-end mt-2">
+                          <Button size="sm" variant="ghost" onClick={() => setEditingField(null)}>
+                            <Check className="w-3.5 h-3.5 mr-1 text-emerald-500" /> Done
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="mt-2 text-slate-600 dark:text-slate-300 leading-relaxed text-sm bg-slate-50/80 dark:bg-slate-800/30 p-5 rounded-xl border border-slate-100/80 dark:border-slate-800/50 cursor-pointer hover:border-pink-200 dark:hover:border-pink-500/30 transition-colors"
+                         onClick={() => setEditingField("product_description")}>
+                        {brandData.product_description}
+                      </p>
+                    )}
                   </div>
 
                   <div className="grid md:grid-cols-2 gap-8">
+                    {/* Color Palette - editable */}
                     {brandData.colors && (
                       <div>
                         <div className="flex items-center gap-2 mb-4">
@@ -503,31 +812,49 @@ export default function NewProjectPage() {
                           <Label className="text-[11px] font-bold tracking-widest uppercase text-slate-400">Color Palette</Label>
                         </div>
                         <div className="flex gap-3 flex-wrap">
-                          {brandData.colors.map((color) => (
-                            <button
-                              key={color}
-                              onClick={() => copyColor(color)}
-                              className="flex flex-col items-center gap-2 group cursor-pointer"
-                              title={`Click to copy ${color}`}
+                          {brandData.colors.map((color, i) => (
+                            <div
+                              key={`${color}-${i}`}
+                              className="flex flex-col items-center gap-2 group cursor-pointer relative"
                             >
                               <div className="relative">
                                 <div
                                   className="w-12 h-12 rounded-xl border border-slate-200/70 dark:border-slate-700/50 shadow-sm group-hover:scale-110 transition-transform"
                                   style={{ backgroundColor: color }}
+                                  onClick={() => copyColor(color)}
+                                  title={`Click to copy ${color}`}
                                 />
-                                <div className="absolute inset-0 rounded-xl bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
-                                  <Copy className="w-3 h-3 text-white drop-shadow-sm" />
-                                </div>
+                                <button
+                                  onClick={() => removeColor(i)}
+                                  className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-sm"
+                                >
+                                  <X className="w-2.5 h-2.5" />
+                                </button>
                               </div>
                               <span className="text-[10px] font-mono text-slate-400 group-hover:text-pink-500 uppercase transition-colors">
                                 {color}
                               </span>
-                            </button>
+                            </div>
                           ))}
+                          {/* Add color picker */}
+                          <div className="flex flex-col items-center gap-2">
+                            <div className="relative">
+                              <input
+                                type="color"
+                                value={newColor}
+                                onChange={(e) => setNewColor(e.target.value)}
+                                className="w-12 h-12 rounded-xl border border-dashed border-slate-300 dark:border-slate-600 cursor-pointer"
+                              />
+                            </div>
+                            <button onClick={addColor} className="text-[10px] font-semibold text-pink-500 hover:text-pink-600 flex items-center gap-0.5">
+                              <Plus className="w-2.5 h-2.5" /> Add
+                            </button>
+                          </div>
                         </div>
                       </div>
                     )}
 
+                    {/* USPs - editable */}
                     {brandData.usps && (
                       <div>
                         <div className="flex items-center gap-2 mb-4">
@@ -536,14 +863,33 @@ export default function NewProjectPage() {
                         </div>
                         <ul className="space-y-2">
                           {brandData.usps.map((usp, i) => (
-                            <li key={i} className="flex items-start gap-3 bg-slate-50/80 dark:bg-slate-800/30 p-3.5 rounded-xl border border-slate-100/80 dark:border-slate-800/50">
+                            <li key={i} className="flex items-start gap-3 bg-slate-50/80 dark:bg-slate-800/30 p-3.5 rounded-xl border border-slate-100/80 dark:border-slate-800/50 group">
                               <div className="mt-0.5 bg-emerald-100 dark:bg-emerald-500/20 w-5 h-5 rounded-full flex items-center justify-center shrink-0">
                                 <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                               </div>
-                              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{usp}</span>
+                              <span className="text-sm font-medium text-slate-700 dark:text-slate-200 flex-1">{usp}</span>
+                              <button
+                                onClick={() => removeUsp(i)}
+                                className="text-rose-400 opacity-0 group-hover:opacity-100 transition-opacity hover:text-rose-500 shrink-0 mt-0.5"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
                             </li>
                           ))}
                         </ul>
+                        {/* Add new USP */}
+                        <div className="flex items-center gap-2 mt-3">
+                          <Input
+                            value={newUsp}
+                            onChange={(e) => setNewUsp(e.target.value)}
+                            placeholder="Add a selling point..."
+                            className="h-9 rounded-lg text-sm flex-1"
+                            onKeyDown={(e) => e.key === "Enter" && addUsp()}
+                          />
+                          <Button size="sm" variant="ghost" onClick={addUsp} disabled={!newUsp.trim()} className="h-8 px-2.5">
+                            <Plus className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
                       </div>
                     )}
                   </div>

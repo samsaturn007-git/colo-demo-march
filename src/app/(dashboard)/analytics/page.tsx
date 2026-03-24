@@ -8,7 +8,6 @@ import {
   BarChart3,
   FileText,
   Loader2,
-  Megaphone,
   RefreshCcw,
   Sparkles,
   TrendingDown,
@@ -41,11 +40,6 @@ type CreativeRow = {
   status: "draft" | "approved";
 };
 
-type CampaignRow = {
-  id: string;
-  status: "draft" | "active" | "paused";
-};
-
 type CountByLabel = {
   label: string;
   count: number;
@@ -62,8 +56,6 @@ type AnalyticsSnapshot = {
     allLeads: number;
     totalPages: number;
     totalCreatives: number;
-    totalCampaigns: number;
-    activeCampaigns: number;
     publishedPages: number;
     approvedCreatives: number;
   };
@@ -171,14 +163,12 @@ export default function AnalyticsPage() {
         projectsRes,
         pagesRes,
         creativesRes,
-        campaignsRes,
         leadsCountRes,
         leadsRes,
       ] = await Promise.all([
         supabase.from("projects").select("id, name"),
         supabase.from("landing_pages").select("id, status"),
         supabase.from("ad_creatives").select("id, status"),
-        supabase.from("campaigns").select("id, status"),
         supabase.from("leads").select("id", { count: "exact", head: true }),
         supabase
           .from("leads")
@@ -190,14 +180,12 @@ export default function AnalyticsPage() {
       if (projectsRes.error) throw projectsRes.error;
       if (pagesRes.error) throw pagesRes.error;
       if (creativesRes.error) throw creativesRes.error;
-      if (campaignsRes.error) throw campaignsRes.error;
       if (leadsCountRes.error) throw leadsCountRes.error;
       if (leadsRes.error) throw leadsRes.error;
 
       const allLeads = leadsCountRes.count ?? 0;
       const pages = (pagesRes.data ?? []) as PageRow[];
       const creatives = (creativesRes.data ?? []) as CreativeRow[];
-      const campaigns = (campaignsRes.data ?? []) as CampaignRow[];
       const projects = (projectsRes.data ?? []) as ProjectRow[];
       const leads = (leadsRes.data ?? []) as LeadRow[];
 
@@ -271,8 +259,6 @@ export default function AnalyticsPage() {
           allLeads,
           totalPages: pages.length,
           totalCreatives: creatives.length,
-          totalCampaigns: campaigns.length,
-          activeCampaigns: campaigns.filter((campaign) => campaign.status === "active").length,
           publishedPages: pages.filter((page) => page.status === "published").length,
           approvedCreatives: creatives.filter((creative) => creative.status === "approved").length,
         },
@@ -299,12 +285,6 @@ export default function AnalyticsPage() {
     if (!stats) return 0;
     return stats.currentPeriodLeads / rangeDays;
   }, [rangeDays, stats]);
-
-  const leadsPerActiveCampaign = useMemo(() => {
-    if (!stats) return 0;
-    if (stats.totals.activeCampaigns === 0) return 0;
-    return stats.currentPeriodLeads / stats.totals.activeCampaigns;
-  }, [stats]);
 
   const leadsPerPublishedPage = useMemo(() => {
     if (!stats) return 0;
@@ -358,7 +338,7 @@ export default function AnalyticsPage() {
         <div>
           <h1 className="text-3xl font-bold">Analytics</h1>
           <p className="text-muted-foreground mt-1">
-            Performance overview across leads, campaigns, pages, and creatives.
+            Performance overview across leads, pages, and creatives.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -435,19 +415,6 @@ export default function AnalyticsPage() {
                 vs previous {rangeDays} days ({numberFormatter.format(stats.previousPeriodLeads)})
               </span>
             </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Campaign Coverage</CardTitle>
-            <Megaphone className="w-4 h-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{compactFormatter.format(leadsPerActiveCampaign || 0)}</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Leads per active campaign ({stats.totals.activeCampaigns} active / {stats.totals.totalCampaigns} total)
-            </p>
           </CardContent>
         </Card>
 
