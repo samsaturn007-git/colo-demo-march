@@ -1,0 +1,185 @@
+============================================================
+  SUPABASE PROJECT EXPORT SUMMARY
+  Project: fxxfukdsznhfsfwgdfjo
+  Exported: 2026-03-24
+============================================================
+
+## TABLES (7 tables)
+────────────────────────────────────────
+
+  1. projects (21 rows)
+     - id: uuid (PK, DEFAULT gen_random_uuid())
+     - user_id: uuid (NOT NULL, FK → profiles.id)
+     - name: text (NOT NULL)
+     - brand_data: jsonb
+     - uploaded_images: text[]
+     - chat_context: jsonb (DEFAULT '[]')
+     - created_at: timestamptz (DEFAULT now())
+     - logo_url: text
+
+  2. profiles (23 rows)
+     - id: uuid (PK, FK from auth.users)
+     - email: text (NOT NULL)
+     - full_name: text
+     - avatar_url: text
+     - credits_remaining: integer (DEFAULT 10)
+     - plan: text (DEFAULT 'free')
+     - created_at: timestamptz (DEFAULT now())
+
+  3. leads (3 rows)
+     - id: uuid (PK, DEFAULT gen_random_uuid())
+     - project_id: uuid (NOT NULL, FK → projects.id)
+     - landing_page_id: uuid (FK → landing_pages.id)
+     - campaign_id: uuid (FK → campaigns.id)
+     - name: text (NOT NULL)
+     - email: text (NOT NULL)
+     - phone: text
+     - utm_source: text
+     - utm_medium: text
+     - utm_campaign: text
+     - metadata: jsonb (DEFAULT '{}')
+     - created_at: timestamptz (DEFAULT now())
+
+  4. landing_pages (41 rows)
+     - id: uuid (PK, DEFAULT gen_random_uuid())
+     - project_id: uuid (NOT NULL, FK → projects.id)
+     - title: text (NOT NULL)
+     - slug: text (NOT NULL, UNIQUE)
+     - html_content: text (DEFAULT '')
+     - css_content: text (DEFAULT '')
+     - meta_data: jsonb (DEFAULT '{}')
+     - status: text (DEFAULT 'draft')
+     - created_at: timestamptz (DEFAULT now())
+     - deployed_url: text
+
+  5. ad_creatives (53 rows)
+     - id: uuid (PK, DEFAULT gen_random_uuid())
+     - project_id: uuid (NOT NULL, FK → projects.id)
+     - type: text (DEFAULT 'image')
+     - platform: text (DEFAULT 'meta')
+     - format: text (DEFAULT 'square')
+     - content: jsonb (DEFAULT '{}')
+     - image_url: text
+     - status: text (DEFAULT 'draft')
+     - created_at: timestamptz (DEFAULT now())
+
+  6. campaigns (0 rows)
+     - id: uuid (PK, DEFAULT gen_random_uuid())
+     - project_id: uuid (NOT NULL, FK → projects.id)
+     - name: text (NOT NULL)
+     - platform: text (DEFAULT 'meta')
+     - objective: text (DEFAULT 'traffic')
+     - target_audience: jsonb (DEFAULT '{}')
+     - budget: numeric (DEFAULT 0)
+     - creatives: text[]
+     - landing_page_id: uuid (FK → landing_pages.id)
+     - status: text (DEFAULT 'draft')
+     - created_at: timestamptz (DEFAULT now())
+
+  7. generations (0 rows)
+     - id: uuid (PK, DEFAULT gen_random_uuid())
+     - user_id: uuid (NOT NULL, FK → profiles.id)
+     - type: text (NOT NULL)
+     - credits_used: integer (DEFAULT 1)
+     - prompt: text
+     - created_at: timestamptz (DEFAULT now())
+
+
+## FOREIGN KEY RELATIONSHIPS
+────────────────────────────────────────
+  projects.user_id        → profiles.id
+  ad_creatives.project_id → projects.id
+  campaigns.project_id    → projects.id
+  campaigns.landing_page_id → landing_pages.id
+  landing_pages.project_id → projects.id
+  leads.project_id        → projects.id
+  leads.landing_page_id   → landing_pages.id
+  leads.campaign_id       → campaigns.id
+  generations.user_id     → profiles.id
+
+
+## INDEXES
+────────────────────────────────────────
+  ad_creatives_pkey       → ad_creatives(id)
+  campaigns_pkey          → campaigns(id)
+  generations_pkey        → generations(id)
+  landing_pages_pkey      → landing_pages(id)
+  landing_pages_slug_key  → landing_pages(slug) UNIQUE
+  leads_pkey              → leads(id)
+  profiles_pkey           → profiles(id)
+  projects_pkey           → projects(id)
+
+  ⚠ MISSING INDEXES (performance concern):
+  - leads.project_id (used in WHERE clauses, FK)
+  - landing_pages.project_id (used in WHERE clauses, FK)
+  - ad_creatives.project_id (used in WHERE clauses, FK)
+  - projects.user_id (used in RLS policies, FK)
+  - campaigns.project_id (FK)
+  - generations.user_id (FK)
+
+
+## RLS POLICIES (all tables have RLS enabled)
+────────────────────────────────────────
+  projects:
+    - SELECT: user_id = auth.uid()
+    - INSERT: user_id = auth.uid()
+    - UPDATE: user_id = auth.uid()
+    - DELETE: user_id = auth.uid()
+
+  profiles:
+    - SELECT: id = auth.uid()
+    - UPDATE: id = auth.uid()
+
+  leads:
+    - SELECT: project_id IN (user's projects)
+    - INSERT: anyone (public lead capture)
+    - DELETE: project_id IN (user's projects)
+
+  landing_pages:
+    - SELECT: project_id IN (user's projects) OR status = 'published'
+    - INSERT: project_id IN (user's projects)
+    - UPDATE: project_id IN (user's projects)
+    - DELETE: project_id IN (user's projects)
+
+  ad_creatives:
+    - SELECT/INSERT/UPDATE/DELETE: project_id IN (user's projects)
+
+  campaigns:
+    - SELECT/INSERT/UPDATE/DELETE: project_id IN (user's projects)
+
+  generations:
+    - SELECT: user_id = auth.uid()
+    - INSERT: user_id = auth.uid()
+
+
+## STORAGE
+────────────────────────────────────────
+  Bucket: project-images
+    Public: YES
+    Files: 369
+    Total size: 316 MB
+    Size limit: none
+    Allowed MIME types: any
+
+  Storage policies:
+    - SELECT: anyone can view (bucket = 'project-images')
+    - INSERT: authenticated users only
+    - DELETE: users can delete own images (uid matches folder)
+
+
+## DATABASE FUNCTIONS
+────────────────────────────────────────
+  - handle_new_user: trigger function (auto-creates profile on signup)
+  - rls_auto_enable: event trigger
+
+
+## AUTH USERS
+────────────────────────────────────────
+  Total: 25 users
+    - Google OAuth: 17
+    - Email/password: 8
+
+
+============================================================
+  Export complete!
+============================================================
